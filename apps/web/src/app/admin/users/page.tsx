@@ -1,0 +1,27 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/client-api';
+import { Button, Card, ErrorBox, Input, PageHeader, Select, Spinner, StatusBadge } from '@/components/admin/ui';
+import { Plus, Trash2, UserCheck } from 'lucide-react';
+
+interface User { id: string; name: string; email: string; role: string; isActive: boolean; twoFactorEnabled: boolean; lastLoginAt: string | null; createdAt: string }
+interface Payload { items: User[]; seats: { used: number; limit: number } }
+const roles = [['tenant_admin', 'అడ్మిన్'], ['editor', 'ఎడిటర్'], ['sub_editor', 'సబ్ ఎడిటర్'], ['reporter', 'రిపోర్టర్'], ['photographer', 'ఫొటోగ్రాఫర్'], ['epaper_operator', 'ఈ-పేపర్ ఆపరేటర్'], ['ad_manager', 'ప్రకటనల మేనేజర్'], ['moderator', 'మోడరేటర్']];
+
+export default function UsersPage() {
+  const [data, setData] = useState<Payload | null>(null); const [error, setError] = useState(''); const [show, setShow] = useState(false); const [temp, setTemp] = useState(''); const [form, setForm] = useState({ name: '', email: '', role: 'reporter', password: '' });
+  async function load() { try { setData(await api<Payload>('/admin/users')); } catch (e) { setError(e instanceof Error ? e.message : 'లోడ్ విఫలమైంది'); } }
+  useEffect(() => { load(); }, []);
+  async function create(e: React.FormEvent) { e.preventDefault(); setError(''); try { const result = await api<User & { temporaryPassword?: string }>('/admin/users', { method: 'POST', body: JSON.stringify({ ...form, password: form.password || undefined }) }); setTemp(result.temporaryPassword ?? ''); setShow(false); setForm({ name: '', email: '', role: 'reporter', password: '' }); load(); } catch (err) { setError(err instanceof Error ? err.message : 'సృష్టి విఫలమైంది'); } }
+  async function toggle(user: User) { try { await api('/admin/users/' + user.id, { method: 'PATCH', body: JSON.stringify({ isActive: !user.isActive }) }); load(); } catch (e) { setError(e instanceof Error ? e.message : 'విఫలమైంది'); } }
+  async function remove(user: User) { if (!window.confirm(user.name + 'ను తొలగించాలా?')) return; try { await api('/admin/users/' + user.id, { method: 'DELETE' }); load(); } catch (e) { setError(e instanceof Error ? e.message : 'విఫలమైంది'); } }
+  if (!data) return <Spinner />;
+  return (
+    <div>
+      <PageHeader title="సిబ్బంది" subtitle={'సీట్లు ' + data.seats.used + ' / ' + data.seats.limit} actions={<Button onClick={() => setShow(true)}><Plus size={15} className="mr-1 inline" />సభ్యుడిని జోడించు</Button>} />
+      {error ? <ErrorBox message={error} /> : null}{temp ? <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-bold">తాత్కాలిక పాస్‌వర్డ్ (ఒకసారి మాత్రమే కనిపిస్తుంది)</p><code className="mt-1 block select-all rounded bg-white p-2 font-mono">{temp}</code></div> : null}
+      <Card className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-line bg-[#faf7f0] text-[11px] uppercase tracking-wider text-muted"><tr><th className="p-3">పేరు</th><th className="p-3">ఇమెయిల్</th><th className="p-3">పాత్ర</th><th className="p-3">2FA</th><th className="p-3">చివరి లాగిన్</th><th className="p-3">స్థితి</th><th className="p-3" /></tr></thead><tbody className="divide-y divide-line">{data.items.filter((u) => u.role !== 'reader').map((u) => <tr key={u.id}><td className="p-3 font-semibold">{u.name}</td><td className="p-3 text-xs text-muted">{u.email}</td><td className="p-3 text-xs">{roles.find((r) => r[0] === u.role)?.[1] ?? u.role}</td><td className="p-3 text-xs">{u.twoFactorEnabled ? <span className="text-green-700">ఆన్</span> : <span className="text-muted">ఆఫ్</span>}</td><td className="p-3 text-xs text-muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString('te-IN') : 'ఎప్పుడూ లేదు'}</td><td className="p-3"><button onClick={() => toggle(u)}><StatusBadge status={u.isActive ? 'active' : 'disabled'} /></button></td><td className="p-3"><div className="flex justify-end gap-1"><button onClick={() => toggle(u)} className="rounded p-1.5 text-muted hover:bg-neutral-100" title={u.isActive ? 'నిష్క్రియం' : 'సక్రియం'}><UserCheck size={15} /></button><button onClick={() => remove(u)} className="rounded p-1.5 text-neutral-400 hover:text-red-700"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></Card>
+      {show ? <div className="fixed inset-0 z-[70] grid place-items-center bg-black/40 p-4"><form onSubmit={create} className="w-full max-w-md rounded-lg bg-white p-5"><h2 className="text-lg font-black">కొత్త సిబ్బంది సభ్యుడు</h2><div className="mt-4 space-y-3"><Input label="పేరు" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /><Input type="email" label="ఇమెయిల్" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /><Select label="పాత్ర" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select><Input type="password" label="పాస్‌వర్డ్ (ఖాళీగా వదిలితే ఆటో)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div><div className="mt-5 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setShow(false)}>రద్దు</Button><Button type="submit">సృష్టించు</Button></div></form></div> : null}
+    </div>
+  );
+}

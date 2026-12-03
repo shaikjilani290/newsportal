@@ -1,0 +1,15 @@
+import Link from 'next/link';
+import type { Branding, SiteSettings } from '@/lib/types';
+
+export function Logo({ branding, settings, compact = false }: { branding: Branding; settings: SiteSettings; compact?: boolean }) {
+  const name = branding.logoText || settings.siteNameTe || 'వార్త';
+  const tagline = branding.taglineTe || settings.aboutTe || '';
+  return (
+    <Link href="/" className="inline-flex flex-col items-start leading-none focus-ring" aria-label={name}>
+      <span className={compact ? 'text-2xl font-black tracking-tight' : 'text-4xl md:text-5xl font-black tracking-tight'} style={{ fontFamily: '"Noto Serif Telugu", Georgia, serif', color: 'var(--brand)' }}>
+        {name}
+      </span>
+      {!compact && tagline ? <span className="mt-2 text-[11px] md:text-xs uppercase tracking-[0.18em] text-muted">{tagline}</span> : null}
+    </Link>
+  );
+}

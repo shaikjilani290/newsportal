@@ -1,0 +1,58 @@
+{
+  "name": "telugu-news-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-tenant Telugu/English news portal SaaS with spot news, e-paper and PWA.",
+  "engines": {
+    "node": ">=20 <23",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "setup:local": "tsx scripts/setup-local.ts",
+    "dev": "concurrently -k -n api,web,worker,gateway -c blue,green,magenta,yellow \"pnpm --filter @news/api dev\" \"pnpm --filter @news/web dev\" \"pnpm --filter @news/worker dev\" \"pnpm gateway\"",
+    "dev:api": "pnpm --filter @news/api dev",
+    "dev:web": "pnpm --filter @news/web dev",
+    "dev:worker": "pnpm --filter @news/worker dev",
+    "gateway": "node scripts/start-gateway.mjs",
+    "build": "pnpm --filter @news/shared build && pnpm --filter @news/api build && pnpm --filter @news/worker build && pnpm --filter @news/web build",
+    "lint": "pnpm -r --if-present lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm --filter @news/api test && pnpm --filter @news/web test",
+    "test:api": "pnpm --filter @news/api test",
+    "test:web": "pnpm --filter @news/web test",
+    "e2e": "pnpm --filter @news/web e2e",
+    "seed": "pnpm --filter @news/api seed",
+    "migrate": "pnpm --filter @news/api migration:run",
+    "reset": "tsx scripts/reset-local.ts",
+    "gateway:test": "pnpm --filter @news/api test -- gateway",
+    "lighthouse": "tsx scripts/lighthouse-check.ts",
+    "loadtest": "node scripts/loadtest.mjs",
+    "backup": "bash infra/backup.sh",
+    "package:gateway": "node scripts/package-gateway.mjs",
+    "prepare": "node -e \"process.exit(0)\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "adm-zip": "^0.5.18",
+    "concurrently": "^9.1.2",
+    "eslint": "^8.57.1",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "wait-on": "^8.0.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core",
+      "argon2",
+      "esbuild",
+      "msgpackr-extract",
+      "sharp"
+    ]
+  }
+}

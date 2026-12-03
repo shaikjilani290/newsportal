@@ -1,0 +1,23 @@
+# Route every request through the single-file gateway.
+RewriteEngine On
+
+# Block direct access to the storage tree and helper files.
+RewriteRule ^storage/ - [F,L]
+RewriteRule ^config/.+ - [F,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_php.c>
+  php_value upload_max_filesize 210M
+  php_value post_max_size 210M
+  php_value memory_limit 512M
+  php_value max_execution_time 300
+</IfModule>
+
+Options -Indexes

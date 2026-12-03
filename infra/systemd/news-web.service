@@ -1,0 +1,31 @@
+[Unit]
+Description=Telugu News Platform web (Next.js)
+After=network-online.target news-api.service
+Wants=network-online.target
+PartOf=news-portal.target
+
+[Service]
+Type=simple
+User=newsportal
+Group=newsportal
+WorkingDirectory=/srv/news-portal/apps/web
+EnvironmentFile=/srv/news-portal/.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/node_modules/.bin/next start -p 3000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/news-portal/storage
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=news-web
+
+[Install]
+WantedBy=news-portal.target

@@ -1,0 +1,163 @@
+export const PLATFORM_NAME = 'Telugu News Platform';
+export const DEFAULT_LOCALE = 'te' as const;
+export const SUPPORTED_LOCALES = ['te', 'en'] as const;
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
+
+export const TIMEZONE = 'Asia/Kolkata';
+export const PAGE_SIZE = 12;
+
+export const RESERVED_SUBDOMAINS = [
+  'www','admin','api','app','mail','media','platform','static','cdn','assets','docs',
+  'support','status','blog','help','billing','dashboard','superadmin','storage','gateway',
+  'smtp','imap','pop','ftp','ns1','ns2','dev','staging','test','demo','download','uploads',
+] as const;
+
+export const STAFF_ROLES = [
+  'tenant_admin','editor','sub_editor','reporter','photographer','epaper_operator','ad_manager',
+] as const;
+export const READER_ROLE = 'reader' as const;
+export const SUPER_ADMIN_ROLE = 'super_admin' as const;
+
+export const ALL_ROLES = [SUPER_ADMIN_ROLE, ...STAFF_ROLES, READER_ROLE] as const;
+export type UserRole = (typeof ALL_ROLES)[number];
+
+export const ARTICLE_STATUSES = ['draft','review','scheduled','published','archived'] as const;
+export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
+
+export const SPOT_STATUSES = ['pending','approved','rejected','published'] as const;
+export type SpotStatus = (typeof SPOT_STATUSES)[number];
+
+export const DOMAIN_STATUSES = ['pending_dns','verified','ssl_active','failed'] as const;
+export type DomainStatus = (typeof DOMAIN_STATUSES)[number];
+
+export const COMMENT_STATUSES = ['pending','approved','rejected'] as const;
+export const SUBSCRIPTION_STATUSES = ['trialing','active','past_due','suspended','cancelled'] as const;
+export const TENANT_STATUSES = ['trial','active','past_due','suspended','deleted'] as const;
+
+export const PLAN_CODES = ['free','starter','growth','publisher'] as const;
+export type PlanCode = (typeof PLAN_CODES)[number];
+
+export const PERMISSIONS = [
+  'dashboard.view',
+  'article.read','article.create','article.update','article.publish','article.delete',
+  'spot.create','spot.approve','spot.publish',
+  'epaper.read','epaper.manage','epaper.download',
+  'media.manage','taxonomy.manage','menu.manage','homepage.manage',
+  'comment.moderate','tip.moderate','push.manage','ad.manage','page.manage',
+  'user.manage','settings.manage','billing.manage','domain.manage','audit.view',
+  'analytics.view','reader.manage',
+  'platform.tenants','platform.plans','platform.settings','platform.analytics',
+  'platform.domains','platform.storage','platform.jobs','platform.billing','platform.impersonate',
+  'platform.audit',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  super_admin: [...PERMISSIONS],
+  tenant_admin: [
+    'dashboard.view','article.read','article.create','article.update','article.publish','article.delete',
+    'spot.create','spot.approve','spot.publish','epaper.read','epaper.manage','epaper.download',
+    'media.manage','taxonomy.manage','menu.manage','homepage.manage','comment.moderate','tip.moderate',
+    'push.manage','ad.manage','page.manage','user.manage','settings.manage','billing.manage',
+    'domain.manage','audit.view','analytics.view','reader.manage',
+  ],
+  editor: [
+    'dashboard.view','article.read','article.create','article.update','article.publish','article.delete',
+    'spot.create','spot.approve','spot.publish','epaper.read','media.manage','taxonomy.manage',
+    'menu.manage','homepage.manage','comment.moderate','tip.moderate','push.manage','page.manage',
+    'analytics.view',
+  ],
+  sub_editor: [
+    'dashboard.view','article.read','article.create','article.update','article.publish','spot.create',
+    'spot.approve','epaper.read','media.manage','comment.moderate','tip.moderate','analytics.view',
+  ],
+  reporter: ['dashboard.view','article.read','article.create','article.update','spot.create','media.manage'],
+  photographer: ['dashboard.view','article.read','media.manage'],
+  epaper_operator: ['dashboard.view','epaper.read','epaper.manage','epaper.download'],
+  ad_manager: ['dashboard.view','ad.manage','analytics.view'],
+  reader: [],
+};
+
+export const CATEGORY_SEEDS = [
+  { slug: 'politics', te: 'రాజకీయం', en: 'Politics', color: '#b91c1c', sortOrder: 1 },
+  { slug: 'andhra-pradesh', te: 'ఆంధ్రప్రదేశ్', en: 'Andhra Pradesh', color: '#0f766e', sortOrder: 2 },
+  { slug: 'telangana', te: 'తెలంగాణ', en: 'Telangana', color: '#7c3aed', sortOrder: 3 },
+  { slug: 'cinema', te: 'సినిమా', en: 'Cinema', color: '#be185d', sortOrder: 4 },
+  { slug: 'sports', te: 'క్రీడలు', en: 'Sports', color: '#0369a1', sortOrder: 5 },
+  { slug: 'business', te: 'వ్యాపారం', en: 'Business', color: '#a16207', sortOrder: 6 },
+  { slug: 'family', te: 'కుటుంబం', en: 'Family', color: '#9a3412', sortOrder: 7 },
+  { slug: 'international', te: 'అంతర్జాతీయం', en: 'International', color: '#334155', sortOrder: 8 },
+  { slug: 'photo-gallery', te: 'ఫోటోలు', en: 'Photo Gallery', color: '#0e7490', sortOrder: 9 },
+  { slug: 'videos', te: 'వీడియోలు', en: 'Videos', color: '#b45309', sortOrder: 10 },
+  { slug: 'web-stories', te: 'వెబ్ స్టోరీస్', en: 'Web Stories', color: '#6d28d9', sortOrder: 11 },
+  { slug: 'podcasts', te: 'పాడ్కాస్ట్లు', en: 'Podcasts', color: '#047857', sortOrder: 12 },
+  { slug: 'cartoon', te: 'కార్టూన్', en: 'Cartoon', color: '#475569', sortOrder: 13 },
+  { slug: 'horoscope', te: 'రాశిఫలాలు', en: 'Horoscope', color: '#c2410c', sortOrder: 14 },
+] as const;
+
+export const AP_DISTRICTS = [
+  'Alluri Sitharama Raju','Anakapalli','Anantapur','Annamayya','Bapatla','Chittoor',
+  'East Godavari','Eluru','Guntur','Kakinada','Konaseema','Krishna','Kurnool','Nandyal',
+  'Nellore','NTR','Palnadu','Parvathipuram Manyam','Prakasam','Srikakulam','Sri Sathya Sai',
+  'Tirupati','Visakhapatnam','Vizianagaram','West Godavari','YSR Kadapa',
+] as const;
+
+export const TELANGANA_DISTRICTS = [
+  'Adilabad','Bhadradri Kothagudem','Hanumakonda','Hyderabad','Jagtial','Jangaon',
+  'Jayashankar Bhupalpally','Jogulamba Gadwal','Kamareddy','Karimnagar','Khammam',
+  'Kumuram Bheem Asifabad','Mahabubabad','Mahabubnagar','Mancherial','Medak',
+  'Medchal-Malkajgiri','Mulugu','Nagarkurnool','Nalgonda','Narayanpet','Nirmal',
+  'Nizamabad','Peddapalli','Rajanna Sircilla','Rangareddy','Sangareddy','Siddipet',
+  'Suryapet','Vikarabad','Wanaparthy','Warangal','Yadadri Bhuvanagiri',
+] as const;
+
+export const DISTRICT_SEEDS = [
+  ...AP_DISTRICTS.map((name) => ({ name, state: 'Andhra Pradesh', slug: slugify(name) })),
+  ...TELANGANA_DISTRICTS.map((name) => ({ name, state: 'Telangana', slug: slugify(name) })),
+];
+
+export const HOROSCOPE_SIGNS = [
+  { slug: 'aries', te: 'మేషం', en: 'Aries' },
+  { slug: 'taurus', te: 'వృషభం', en: 'Taurus' },
+  { slug: 'gemini', te: 'మిథునం', en: 'Gemini' },
+  { slug: 'cancer', te: 'కర్కాటకం', en: 'Cancer' },
+  { slug: 'leo', te: 'సింహం', en: 'Leo' },
+  { slug: 'virgo', te: 'కన్య', en: 'Virgo' },
+  { slug: 'libra', te: 'తుల', en: 'Libra' },
+  { slug: 'scorpio', te: 'వృశ్చికం', en: 'Scorpio' },
+  { slug: 'sagittarius', te: 'ధనుస్సు', en: 'Sagittarius' },
+  { slug: 'capricorn', te: 'మకరం', en: 'Capricorn' },
+  { slug: 'aquarius', te: 'కుంభం', en: 'Aquarius' },
+  { slug: 'pisces', te: 'మీనం', en: 'Pisces' },
+] as const;
+
+export const PLAN_SEEDS = [
+  { code: 'free', name: 'Free Trial', priceMonthly: 0, staffSeats: 3, articlesPerMonth: 50, storageGb: 1, epaperPagesPerMonth: 0, customDomains: 0, pushesPerMonth: 500, whiteLabel: false, trialDays: 14 },
+  { code: 'starter', name: 'Starter', priceMonthly: 1499, staffSeats: 8, articlesPerMonth: 1000, storageGb: 10, epaperPagesPerMonth: 300, customDomains: 1, pushesPerMonth: 10000, whiteLabel: false, trialDays: 14 },
+  { code: 'growth', name: 'Growth', priceMonthly: 3999, staffSeats: 25, articlesPerMonth: 5000, storageGb: 40, epaperPagesPerMonth: 1500, customDomains: 3, pushesPerMonth: 50000, whiteLabel: true, trialDays: 14 },
+  { code: 'publisher', name: 'Publisher', priceMonthly: 8999, staffSeats: 100, articlesPerMonth: 30000, storageGb: 150, epaperPagesPerMonth: 10000, customDomains: 10, pushesPerMonth: 250000, whiteLabel: true, trialDays: 14 },
+] as const;
+
+export const HOMEPAGE_THEMES = [
+  { id: 'classic', name: 'Classic Daily', primary: '#b91c1c', accent: '#f59e0b' },
+  { id: 'modern', name: 'Modern Telugu', primary: '#0f766e', accent: '#f97316' },
+  { id: 'midnight', name: 'Midnight Newsroom', primary: '#1d4ed8', accent: '#eab308' },
+] as const;
+
+export const RESERVED_PATHS = [
+  'admin','api','spot-news','telugu-news','epaper','search','tag','author','district',
+  'login','register','account','sitemap.xml','news-sitemap.xml','robots.txt','manifest.webmanifest','sw.js',
+];
+
+export function slugify(value: string): string {
+  return value
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 120) || 'item';
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+}

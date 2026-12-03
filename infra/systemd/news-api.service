@@ -1,0 +1,30 @@
+[Unit]
+Description=Telugu News Platform API (NestJS)
+After=network-online.target mysql.service
+Wants=network-online.target
+PartOf=news-portal.target
+
+[Service]
+Type=simple
+User=newsportal
+Group=newsportal
+WorkingDirectory=/srv/news-portal
+EnvironmentFile=/srv/news-portal/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node apps/api/dist/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/news-portal/storage /srv/news-portal/apps/api/logs
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=news-api
+
+[Install]
+WantedBy=news-portal.target

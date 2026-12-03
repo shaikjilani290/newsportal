@@ -1,0 +1,74 @@
+# Production reverse proxy for the Telugu news platform.
+# Replace news.example.com and the tenant hostname list with real domains.
+# Caddy obtains and renews certificates automatically over HTTP-01, so every
+# hostname must resolve to this server before you reload Caddy.
+#
+# Install: see infra/README.md. Validate with: caddy validate --config Caddyfile
+
+{
+	email ops@example.com
+	# Uncomment after configuring the server-wide rate limits:
+	# servers {
+	# 	trusted_proxies static private_ranges
+	# }
+}
+
+# Platform console + onboarding.
+platform.example.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@backend path /api/* /media/* /health
+	handle @backend {
+		reverse_proxy 127.0.0.1:4000 {
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# Demo publication. Copy this block for each tenant and add the hostname here;
+# the tenant is resolved from the Host header, so no app restart is needed.
+demo.example.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@backend path /api/* /media/* /health
+	handle @backend {
+		reverse_proxy 127.0.0.1:4000 {
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# Optional cPanel storage gateway on a separate hostname:
+# media.example.com {
+# 	root * /var/www/storage-gateway
+# 	php_fastcgi unix//run/php/php8.2-fpm.sock
+# 	file_server
+# }
