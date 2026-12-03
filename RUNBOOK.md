@@ -259,6 +259,25 @@ These cannot be generated from code and must be supplied by the operator:
   middleware.
 - Verify `PLATFORM_HOST` exactly, including subdomain.
 
+### "Cannot find module './NNNN.js'" after a build
+
+A production `next build` and `next dev` share `apps/web/.next`. Running a build while
+the dev server is live leaves the dev server referencing production chunks that were
+replaced, producing `Cannot find module './NNNN.js'` from
+`.next/server/webpack-runtime.js`.
+
+Stop the web process, delete the build directory and restart dev:
+
+```bash
+# stop the pnpm dev / next dev process first
+rm -rf apps/web/.next
+pnpm --filter @news/web dev
+```
+
+Never run `pnpm build` while `pnpm dev` is serving the same workspace. For local
+acceptance, stop `pnpm dev` first, run the build, then start the web server with
+`pnpm --filter @news/web start` (production mode) or restart dev for hot reload.
+
 ### Next.js type errors after changing routes
 
 Delete the stale build artifacts and restart:
