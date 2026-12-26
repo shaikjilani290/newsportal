@@ -6,8 +6,11 @@ cd "$ROOT"
 BRANCH="${DEPLOY_BRANCH:-main}"
 echo "==> Deploying $BRANCH in $ROOT"
 git fetch --all --prune
+PREV_REV="$(git rev-parse HEAD)"
 git checkout "$BRANCH"
 git pull --ff-only
+mkdir -p "$ROOT/.deploy"
+echo "$PREV_REV" > "$ROOT/.deploy/previous"
 corepack enable >/dev/null 2>&1 || true
 pnpm install --frozen-lockfile
 pnpm --filter @news/shared build

@@ -4,7 +4,7 @@ Living status for the Telugu/English multi-tenant news portal. Read this first
 when resuming work: every phase lists what is done, what is partial and the exact
 next command to run.
 
-Last updated: 2026-12-03 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
+Last updated: 2026-12-26 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
 
 ## How to resume
 
@@ -104,13 +104,38 @@ These are documented step-by-step in `RUNBOOK.md` and cannot be automated from c
 - [ ] Schedule off-host backups and rehearse one restore.
 - [ ] Repeat the load test on production hardware after warmup.
 
-## Verification (2026-12-03)
+## Hardening pass (2026-12-26)
 
-`pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm e2e`,
-`pnpm gateway:test`, `pnpm lighthouse` and `pnpm loadtest` all pass. Details:
-`TEST_REPORT.md`. Playwright ran 11/11 across desktop and mobile; API suites 16/16;
-web 4/4; gateway 22/22; performance budgets 3/3. Screenshots are in
-`docs/screenshots/`.
+All items below are complete and locally verified; `RELEASE_READINESS.md` holds the
+per-area verdicts and the operator checks still pending on Ubuntu.
+
+- [x] Test DB isolation: `news_portal_test` migrated/seeded by Jest global setup,
+  artifact roots under `.local/test-*`, dev DB untouched; `.env.test.example`.
+- [x] Server-side console authorization (`/admin`, `/superadmin`), internal-header
+  stripping in Next middleware, expired-cookie silent refresh, open-redirect-safe
+  role-scoped login redirects.
+- [x] Content sanitization for rich text, static pages, ad HTML and strict AdSense
+  snippet validation.
+- [x] Production env assertions (placeholder/weak secrets, `COOKIE_SECURE`), loopback
+  `API_HOST`, untrusted tenant-override removal, rate-limit exemption narrowed.
+- [x] Retired ISR revalidation; added minute scheduled-publish sweep (exactly-once
+  promotion of due scheduled articles).
+- [x] Duplicate `/admin/pages|menus|ads` routes consolidated onto the site controller
+  with legacy URLs preserved.
+- [x] Dependency cleanup (`next-intl`, `@nestjs/config`, API `adm-zip`/`pdf-lib`,
+  worker `@news/api`/`typeorm`, root `wait-on`) and refreshed lockfile.
+- [x] Ubuntu deployment assets: Nginx + Certbot, PHP-FPM pool, `.env.production.example`,
+  `infra/firewall.sh`, `infra/rollback.sh`, systemd `Restart=always`/boot recovery.
+- [x] Regression suites: shared URL/schema tests, web redirect tests, sanitizer tests,
+  rate-limit/route/scheduled-publish tests, browser console-boundary E2E.
+- [x] Full gates re-run and screenshots refreshed from the production build.
+
+## Verification (2026-12-26)
+
+`pnpm typecheck`, `pnpm lint`, `pnpm test` (API 31, web 7, worker 3), `pnpm build`,
+`pnpm gateway:test` (22), `pnpm e2e` (17), `pnpm lighthouse` (3/3) and `pnpm loadtest`
+(528/528 OK) all pass. Details: `TEST_REPORT.md` and `RELEASE_READINESS.md`. Screenshots
+are in `docs/screenshots/`.
 
 ## Known local environment
 

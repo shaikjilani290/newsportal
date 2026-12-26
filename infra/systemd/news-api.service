@@ -1,7 +1,7 @@
 [Unit]
 Description=Telugu News Platform API (NestJS)
-After=network-online.target mysql.service
-Wants=network-online.target
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target mysql.service redis-server.service
 PartOf=news-portal.target
 
 [Service]
@@ -12,8 +12,10 @@ WorkingDirectory=/srv/news-portal
 EnvironmentFile=/srv/news-portal/.env
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/node apps/api/dist/main.js
-Restart=on-failure
+# Restart=always so the service also recovers after a manual kill or OOM.
+Restart=always
 RestartSec=5
+# Give in-flight requests time to finish before SIGKILL.
 TimeoutStopSec=30
 KillSignal=SIGTERM
 LimitNOFILE=65535
@@ -27,4 +29,4 @@ StandardError=journal
 SyslogIdentifier=news-api
 
 [Install]
-WantedBy=news-portal.target
+WantedBy=news-portal.target multi-user.target

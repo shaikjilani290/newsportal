@@ -2,16 +2,29 @@
 
 Target: Ubuntu 24.04 LTS, 4 vCPU / 8 GB RAM minimum, 80 GB SSD.
 
+Two reverse-proxy options are shipped: **Nginx + Certbot** (`infra/nginx/`, primary
+Ubuntu path) and **Caddy** (`infra/Caddyfile`, zero-config ACME option). Use one.
+
+> Every command in this file must be run on the target Ubuntu host. The configurations
+> were reviewed on Windows but live validation (`nginx -t`, Certbot, UFW, reboot) is
+> pending operator execution — see `RELEASE_READINESS.md`.
+
 ## 1. Packages
+
+Nginx path:
 
 ```bash
 sudo apt update
-sudo apt install -y curl git build-essential mysql-server redis-server caddy \
+sudo apt install -y curl git build-essential mysql-server redis-server nginx certbot \
+  python3-certbot-nginx php8.3-fpm php8.3-cli php8.3-mbstring \
   libvips42 ffmpeg fonts-noto-core fonts-noto-telugu
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 sudo corepack enable
 ```
+
+Caddy alternative: install `caddy` from its official apt repo instead of
+`nginx certbot python3-certbot-nginx` and copy `infra/Caddyfile`.
 
 Create the service user and layout:
 
@@ -39,9 +52,14 @@ local only by default. Use `CACHE_DRIVER=redis` and `QUEUE_DRIVER=redis` on a VP
 ## 3. Environment
 
 ```bash
-sudo -u newsportal cp .env.example .env
+sudo -u newsportal cp .env.production.example .env
 sudo -u newsportal chmod 600 .env
 ```
+
+`.env.production.example` is the production template. The API validates the environment
+at boot and **refuses to start** in production when a secret is missing, a placeholder
+or weak value is used, the database password is a known development default, or
+`COOKIE_SECURE=false`. Replace every `REPLACE_WITH_*` value.
 
 Production values that must change:
 
@@ -80,25 +98,56 @@ sudo systemctl enable --now news-portal.target
 sudo systemctl status news-portal.target
 ```
 
-If pnpm is not at `/usr/local/bin/pnpm`, adjust `ExecStart` in
-`news-web.service` (`command -v pnpm`).
+All units use `Restart=always` and are enabled on boot. `news-web.service` binds
+`127.0.0.1:3000` and the API binds `API_HOST=127.0.0.1`. If pnpm or Node is elsewhere,
+adjust `ExecStart` (`command -v node`, `command -v pnpm`).
 
-## 6. Caddy
-
-Install the stock package, copy `infra/Caddyfile` to `/etc/caddy/Caddyfile`,
-replace domains and the email, then:
+Boot-recovery check (required once): `sudo reboot`, then after reconnecting:
 
 ```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+systemctl is-active news-api news-web news-worker news-portal.target
+curl -fsS http://127.0.0.1:4000/health
 ```
 
-Point DNS `A/AAAA` records for the platform, every tenant hostname and the media
-host at the server **before** reloading. For wildcard tenant domains use a DNS
-challenge build of Caddy (`xcaddy build --with github.com/caddy-dns/cloudflare`)
-rather than the stock binary.
+## 6. Reverse proxy, TLS and firewall
 
-## 7. Backups
+### Nginx + Certbot (primary)
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+sudo cp infra/nginx/snippets/*.conf /etc/nginx/snippets/
+sudo cp infra/nginx/news-portal.conf /etc/nginx/sites-available/
+# edit server_name + certificate paths for your real domains, then:
+sudo ln -s /etc/nginx/sites-available/news-portal.conf /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d platform.example.com -d demo.example.com -d media.example.com
+sudo certbot renew --dry-run
+```
+
+`news-portal.conf` strips browser-supplied `X-Internal-Token`, `X-Tenant-Slug`,
+`X-Platform-Context` and `X-Revalidate-Secret`, sets the real public Host/HTTPS scheme,
+proxies `/api/*` and `/media/*` to the API, sets `client_max_body_size 210m`, and
+repeats per tenant hostname. Wildcard tenant domains need a DNS-01 challenge.
+
+### Firewall
+
+```bash
+sudo infra/firewall.sh
+sudo ufw status verbose
+```
+
+Only SSH, 80 and 443 are opened. MySQL (3306), Redis (6379), API (4000) and web (3000)
+must stay bound to loopback.
+
+### Caddy alternative
+
+Copy `infra/Caddyfile` to `/etc/caddy/Caddyfile`, replace domains and the ACME e-mail,
+then `caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
+Point DNS before reloading.
+
+## 7. Backups, restore and rollback
 
 ```bash
 sudo install -m 755 infra/backup.sh /usr/local/bin/news-backup
@@ -109,9 +158,24 @@ sudo -u newsportal /usr/local/bin/news-backup
 Copy `storage/backups` off the server (object storage or another host). Test a
 restore quarterly with `infra/restore.sh <backup-dir> --yes`.
 
-## 8. Shared-host storage gateway
+Rollback the application without touching data:
+
+```bash
+sudo -u newsportal infra/rollback.sh <previous-git-ref>
+# If the prior release predates a migration, restore its matching database backup first.
+sudo -u newsportal infra/restore.sh storage/backups/<STAMP> --yes
+```
+
+## 8. Shared-host or VPS storage gateway
 
 See `tools/storage-gateway/README.md`. Build the ZIP with `pnpm package:gateway`,
 upload it to cPanel, create `config.php` from the example, and set `STORAGE_DRIVER=gateway`
 plus `GATEWAY_URL`, `GATEWAY_PUBLIC_URL` and `GATEWAY_SECRET`. Keep the media host
 behind HTTPS and restrict `GATEWAY_IP_ALLOWLIST` to the VPS address.
+
+To host the gateway on the same Ubuntu VPS instead of cPanel, install PHP 8.3-FPM,
+copy `tools/storage-gateway/*` to `/var/www/storage-gateway`, install
+`infra/php-fpm/news-portal-gateway.conf` into `/etc/php/8.3/fpm/pool.d/` (fill the
+commented env values with the same `GATEWAY_*` settings as the API) and install
+`infra/nginx/media-gateway.conf` in `/etc/nginx/sites-available/`, then issue its
+certificate with `certbot --nginx -d media.example.com`.

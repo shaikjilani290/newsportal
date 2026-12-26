@@ -1,7 +1,7 @@
 [Unit]
 Description=Telugu News Platform background worker
-After=network-online.target mysql.service
-Wants=network-online.target
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target mysql.service redis-server.service
 PartOf=news-portal.target
 
 [Service]
@@ -12,7 +12,7 @@ WorkingDirectory=/srv/news-portal
 EnvironmentFile=/srv/news-portal/.env
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/node apps/worker/dist/main.js
-Restart=on-failure
+Restart=always
 RestartSec=5
 TimeoutStopSec=60
 KillSignal=SIGTERM
@@ -27,4 +27,4 @@ StandardError=journal
 SyslogIdentifier=news-worker
 
 [Install]
-WantedBy=news-portal.target
+WantedBy=news-portal.target multi-user.target

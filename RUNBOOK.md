@@ -42,6 +42,11 @@ seeds. Never run it against production.
 - Platform console: <http://platform.localtest.me:3000/superadmin>
 - API health: <http://127.0.0.1:4000/api/health> (public liveness is `/health`)
 - Gateway health: <http://127.0.0.1:8081/health>
+- Console gate: `/admin` and `/superadmin` require a server-verified session; readers are
+  redirected to `/login`, tenant admins cannot open `/superadmin`, and only an active
+  staff session can open `/admin`. Refresh cookies handle expired access tokens silently.
+- The Next.js `/api` proxy strips browser-supplied `X-Internal-Token`, `X-Tenant-Slug`,
+  `X-Platform-Context` and `X-Revalidate-Secret`; the API also validates WAF/proxy headers.
 
 `*.localtest.me` publicly resolves to `127.0.0.1`. For offline environments add hosts
 entries:
@@ -66,12 +71,20 @@ Change these before seeding any non-local environment.
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm --filter @news/worker test
 pnpm gateway:test
 pnpm --filter @news/web exec playwright test
 ```
 
 Playwright expects the API, web, MySQL and seeded demo data to be running. It starts
-its own browser and uses the `desktop-chromium` and `mobile-chromium` projects.
+its own browser and uses the `desktop-chromium` and `mobile-chromium` projects. The API
+tests migrate and seed `news_portal_test`; the dev database `news_portal` is untouched.
+
+Never run `pnpm dev` at the same time as a build or test run: on Windows this corrupts
+`node_modules/.pnpm` links (Next/esbuild files disappear) and `nest start --watch`
+deletes `apps/api/dist`. If that happens, stop servers, run `pnpm install --force`, then
+rebuild shared, api, worker and web. `pnpm install --frozen-lockfile` fails after partial
+damage (`ENOENT ... esbuild ...`); use `--force` for recovery.
 
 ## 2. Production deployment (Ubuntu 24.04, no Docker)
 
@@ -109,15 +122,18 @@ FLUSH PRIVILEGES;
 ### 2.3 Environment
 
 ```bash
-sudo -u newsportal cp /srv/news-portal/.env.example /srv/news-portal/.env
+sudo -u newsportal cp /srv/news-portal/.env.production.example /srv/news-portal/.env
 sudo -u newsportal chmod 600 /srv/news-portal/.env
 ```
 
-Set at minimum: `NODE_ENV=production`, `WEB_URL`, `PLATFORM_HOST`,
-`PLATFORM_DOMAIN`, `DB_*`, strong JWT/CSRF/encryption/internal/gateway secrets,
-`COOKIE_SECURE=true`, `CACHE_DRIVER=redis`, `QUEUE_DRIVER=redis`,
-`CORS_ORIGINS`, `STORAGE_DRIVER` and storage settings, live Razorpay keys, and the
-mail/SMTP settings. Every variable is described in `.env.example`.
+Replace every `REPLACE_WITH_*` placeholder. The API validates the environment at boot
+in production and refuses to start on placeholder/weak secrets, a development database
+password, or `COOKIE_SECURE=false`. Set at minimum: `NODE_ENV=production`, `WEB_URL`,
+`PLATFORM_HOST`, `PLATFORM_DOMAIN`, `DB_*`, strong unique
+JWT/CSRF/encryption/internal/gateway/webhook secrets, `COOKIE_SECURE=true`,
+`CACHE_DRIVER=redis`, `QUEUE_DRIVER=redis`, `CORS_ORIGINS`, `STORAGE_DRIVER` and storage
+settings, live Razorpay keys, and the mail/SMTP settings. Every variable is described in
+`.env.example` and `.env.production.example`.
 
 Generate secrets with:
 
@@ -148,27 +164,65 @@ sudo systemctl status news-portal.target
 journalctl -u news-api -u news-web -u news-worker -f
 ```
 
-If pnpm is not at `/usr/local/bin/pnpm`, fix `ExecStart` in the unit files
-(`command -v pnpm`).
+Units use `Restart=always` and are enabled at boot. The API binds `API_HOST=127.0.0.1`
+and Next.js binds `127.0.0.1:3000`; only the reverse proxy is public. If `node` or `pnpm`
+is not at the path used in the units, fix `ExecStart` (`command -v node`).
 
-### 2.6 Caddy and DNS
+### 2.6 Nginx + TLS (or Caddy) and firewall
 
-1. Copy `infra/Caddyfile` to `/etc/caddy/Caddyfile` and replace example domains and
-   the ACME e-mail.
-2. Create DNS `A`/`AAAA` records for the platform hostname, every tenant hostname and
-   the media hostname **before** reloading Caddy.
-3. Wildcard tenant domains require a DNS-challenge Caddy build; the stock package
-   cannot issue wildcard certificates over HTTP.
+1. Install Nginx/Certbot (or the Caddy alternative in `infra/README.md`) and point DNS
+   `A`/`AAAA` records for the platform host, every tenant hostname and the media host at
+   this VPS before requesting certificates.
+2. Copy the proxy configs:
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+sudo cp /srv/news-portal/infra/nginx/snippets/*.conf /etc/nginx/snippets/
+sudo cp /srv/news-portal/infra/nginx/news-portal.conf /etc/nginx/sites-available/
+# edit server_name + certificate paths for real domains
+sudo ln -s /etc/nginx/sites-available/news-portal.conf /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d platform.example.com -d demo.example.com -d media.example.com
+sudo certbot renew --dry-run
+```
+
+3. Apply the host firewall and confirm app ports are loopback only:
+
+```bash
+sudo /srv/news-portal/infra/firewall.sh
+sudo ufw status verbose
+```
+
 4. Validate and reload:
 
 ```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+sudo nginx -t
+sudo systemctl reload nginx
 ```
 
-Caddy terminates TLS and proxies to Next.js (:3000); Next.js proxies `/api` to NestJS
-(:4000) while preserving the browser Host header. Do not expose the API directly to the
-internet without the proxy headers.
+Nginx terminates TLS, strips browser-supplied internal headers, sets the real public
+host/scheme, enforces `client_max_body_size 210m`, and proxies `/api/*` and `/media/*`
+to NestJS (:4000) and everything else to Next.js (:3000). Do not expose :4000 or :3000
+directly.
+
+### 2.6b Boot recovery and rollback
+
+Reboot the server once during go-live and confirm the stack recovers:
+
+```bash
+systemctl is-active news-api news-web news-worker news-portal.target
+curl -fsS http://127.0.0.1:4000/health
+```
+
+Roll back the application to a previous git ref without touching data:
+
+```bash
+sudo -u newsportal /srv/news-portal/infra/rollback.sh <previous-git-ref>
+```
+
+If the prior release predates a migration, restore its matching database backup first
+(`infra/restore.sh storage/backups/<STAMP> --yes`).
 
 ### 2.7 Tenant onboarding
 
@@ -177,11 +231,16 @@ its slug, primary domain, publication name and plan. Then:
 
 1. Add the tenant's DNS record pointing to the VPS (or a custom domain in
    `tenant_domains`, verified from the admin console).
-2. Reload Caddy once certificates exist.
+2. The deploy script records the previous revision in `.deploy/previous`; add tenant DNS
+   records and point them at the VPS, then reload Nginx/Caddy once certificates exist.
+   Custom tenant domains are added and verified from the admin console.
 3. Sign in at the tenant domain with the generated admin credentials and change the
    password immediately.
 4. Configure categories, districts, menu, homepage blocks, branding, VAPID keys,
    payment keys and SMTP in tenant settings.
+
+Public pages are rendered on demand with `no-store` (ISR revalidation is retired);
+content changes are visible immediately, so no cache purge is required after publishing.
 
 ## 3. Storage gateway (cPanel)
 
@@ -330,4 +389,10 @@ The tests use PHP streams and do not require the cURL extension.
 - [ ] Backup cron installed and one restore rehearsed.
 - [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` green.
 - [ ] Monitoring/alert webhook configured (`ALERT_WEBHOOK_URL`).
+- [ ] Operator has run `sudo nginx -t`, `certbot renew --dry-run`, `ufw status`, and one
+      server reboot confirming `news-portal.target` recovery.
+- [ ] Production `.env` boots with `NODE_ENV=production` and no placeholder/weak values,
+      and MySQL/Redis/API/web ports are loopback only.
 - [ ] Super admin and tenant admin 2FA enabled for real operators.
+- [ ] Admin consoles verified end-to-end over HTTPS: reader denied `/admin`, tenant admin
+      denied `/superadmin`, and spoofer headers ignored.

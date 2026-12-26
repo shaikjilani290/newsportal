@@ -22,6 +22,11 @@ platform.example.com {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
+	# Legacy media links (<origin>/media/<key>) are rewritten to the canonical
+	# /api/media/<key> route before proxying so old URLs and cached pages keep
+	# working. MediaController in the API serves both.
+	@legacy_media path /media/*
+	rewrite @legacy_media /api{uri}
 	@backend path /api/* /media/* /health
 	handle @backend {
 		reverse_proxy 127.0.0.1:4000 {
@@ -49,6 +54,11 @@ demo.example.com {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
+	# Legacy media links (<origin>/media/<key>) are rewritten to the canonical
+	# /api/media/<key> route before proxying so old URLs and cached pages keep
+	# working. MediaController in the API serves both.
+	@legacy_media path /media/*
+	rewrite @legacy_media /api{uri}
 	@backend path /api/* /media/* /health
 	handle @backend {
 		reverse_proxy 127.0.0.1:4000 {

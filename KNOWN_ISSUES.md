@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Last verified: 2026-12-03.
+Last verified: 2026-12-26.
 
 The local build is green. The items below are either environment limitations of this
 machine or work that is intentionally left for production onboarding. Nothing here
@@ -47,16 +47,43 @@ blocks the checked-in local flows.
 5. **E-mail delivery defaults to the log driver.** Messages are written under
    `storage/mail` for local inspection. SMTP credentials are required for real mail.
 6. **No multi-region or horizontal web scaling in this iteration.** The documented
-   topology is a single VPS with systemd. ISR revalidation targets one web instance.
+   topology is a single VPS with systemd. Public pages are rendered dynamically with
+   `no-store`; ISR tag revalidation has been retired rather than targeted at one instance.
 7. **The storage gateway is single-node.** It writes to one cPanel account's disk. There
    is no cross-node replication; backups are the operator's responsibility.
+
+## Host verification pending (Ubuntu)
+
+These are deployment assets written and reviewed on Windows but not executed on the
+target host. They are not code defects; each is marked pending in `RELEASE_READINESS.md`.
+
+- Nginx syntax/TLS and Certbot issuance require real hostnames and DNS (`sudo nginx -t`,
+  `sudo certbot --nginx`).
+- systemd reboot recovery and `Restart=always` behavior must be observed after one
+  reboot on the VPS.
+- `infra/firewall.sh` (UFW) must be applied and inspected on the VPS.
+- The optional VPS PHP-FPM pool and Nginx gateway block need a live signed upload test.
+- Production `.env` boot with real secrets must be confirmed; the API refuses
+  placeholder secrets by design.
+
+## Token/session lifetime note
+
+`tn_rt` (refresh cookie) is scoped to `/api/auth` and `tn_csrf` is short-lived; when the
+access cookie expires the console renders `SessionRefresher` and silently refreshes via
+`POST /api/auth/refresh`. If the CSRF cookie has also expired, the middleware sends the
+user to `/login?next=...`; signing in again restores the session. No privileged HTML is
+ever rendered for an invalid session.
 
 ## Testing notes
 
 - Playwright runs against live local API, MySQL and Next servers. It requires the seed
   data and the four background processes described in `RUNBOOK.md`.
-- The test suite uses the real MySQL test database; it is not mocked. Re-running after a
-  schema change requires `pnpm migrate` against `DB_TEST_NAME`.
+- The test suite uses the real MySQL test database (`news_portal_test`), isolated by
+  Jest global setup (migrate + seed) and `.local/test-*` artifact roots; the dev
+  database is never touched.
+- On this Windows machine, running `pnpm dev` and `pnpm build` concurrently corrupted
+  the local pnpm store links; `pnpm install --force` restores them. Stop dev servers
+  before building or running E2E servers against the same workspace.
 - The lighthouse script is a budget smoke test, not a full Lighthouse audit. A complete
   audit requires Chrome, which this machine does not guarantee.
 - The load test is a dependency-free HTTP smoke test; results on a developer laptop are

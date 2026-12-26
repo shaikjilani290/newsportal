@@ -138,3 +138,63 @@ operations team.
 
 **Trade-off:** Environment drift is handled by documented setup, systemd units and the
 runbook rather than an image. CI should run a clean-host smoke test when available.
+
+## ADR-012 — Dynamic server rendering; ISR revalidation retired
+
+**Decision:** Public pages are force-dynamic and server API calls use `cache: 'no-store'`.
+The article publish path no longer calls a web revalidate endpoint; `RevalidateService`
+is a no-op and legacy `revalidate` queue jobs complete as skipped.
+
+**Why:** Revalidation depended on a shared secret over a webhook and left pages stale
+whenever the web tier was unreachable. Rendering on demand with direct API reads keeps
+published edits and scheduled articles correct with a single source of truth.
+
+**Trade-off:** Every public view hits the API, so latency follows the API and database.
+The performance smoke budgets cover the server render path; adding a CDN in front would
+be the later optimization without reintroducing stale tag invalidation.
+
+## ADR-013 — Server-side console authorization and safe internal headers
+
+**Decision:** Next.js middleware strips browser-supplied internal/tenant/proxy headers
+before proxying `/api/*` and `/media/*` and gates `/admin` and `/superadmin`. The console
+layouts verify the session and role server-side via `/api/auth/me`, rendering a silent
+refresh component on expired access cookies. Post-login navigation is role-scoped and
+validated as a same-origin relative path.
+
+**Why:** Client-only guards and trusted headers let a forged cookie or header render the
+console shell or steer tenant/platform context. Server verification prevents HTML from
+being produced for the wrong role, and the shared URL helper closes open-redirect and
+`return_to` abuse.
+
+**Trade-off:** The layouts depend on a fast internal API call, and `/admin` requests
+cost one `/auth/me` round trip. `tn_csrf` cookie lifetime caps how long a returning user
+can rely on the silent refresh before being sent to login again.
+
+## ADR-014 — Production environment assertions
+
+**Decision:** `loadEnv()` validates all configuration with zod and `assertProductionSafety`
+rejects placeholder or weak secrets, known development database passwords and
+`COOKIE_SECURE=false` in production. The API binds to `API_HOST` (default loopback).
+
+**Why:** Misconfigured production deployments fail closed at startup rather than serving
+traffic with predictable secrets. Binding loopback ensures the reverse proxy is the only
+public entry point.
+
+**Trade-off:** Every new deployment must generate unique secrets before first boot;
+missing placeholders stop the service with a clear error instead of silently starting.
+
+## ADR-015 — Worker queue and storage safety boundaries
+
+**Decision:** Auth, OTP, reader, tips and comments routes remain rate-limited even for
+callers presenting the internal token. Admin content routes are consolidated on
+`SiteController` with both `admin/site` and legacy `admin` prefixes while preserving
+existing URLs.
+
+**Why:** Internal tokens identify the web server as a caller, not an exemption from
+brute-force protection on credential endpoints. Consolidating routes removes drift
+between duplicate page/menu/ad handlers without breaking existing admin links.
+
+**Trade-off:** Trusted server-to-server bursts on sensitive routes now count against the
+per-IP sensitive bucket; the web server should not proxy user attempts through a shared
+identity, and the 12-per-minute sensitive limit applies to login, OTP, reader, tips and
+comments.

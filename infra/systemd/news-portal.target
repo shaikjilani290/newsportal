@@ -1,7 +1,7 @@
 [Unit]
 Description=Telugu News Platform (API + web + worker)
-Wants=news-api.service news-web.service news-worker.service
-After=network-online.target
+Wants=network-online.target mysql.service redis-server.service news-api.service news-web.service news-worker.service
+After=network-online.target mysql.service redis-server.service
 
 [Install]
 WantedBy=multi-user.target
