@@ -27,7 +27,7 @@
     "seed": "pnpm --filter @news/api seed",
     "migrate": "pnpm --filter @news/api migration:run",
     "reset": "tsx scripts/reset-local.ts",
-    "gateway:test": "pnpm --filter @news/api test -- gateway",
+    "gateway:test": "node scripts/gateway-test.mjs",
     "lighthouse": "tsx scripts/lighthouse-check.ts",
     "loadtest": "node scripts/loadtest.mjs",
     "backup": "bash infra/backup.sh",
@@ -43,8 +43,7 @@
     "eslint": "^8.57.1",
     "prettier": "^3.4.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.6.3",
-    "wait-on": "^8.0.1"
+    "typescript": "^5.6.3"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
