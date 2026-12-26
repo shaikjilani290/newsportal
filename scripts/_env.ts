@@ -38,8 +38,24 @@ export function mysqlBinary(): string {
   throw new Error('mysql client not found. Set MYSQL_BIN or install the MySQL client.');
 }
 
+/** Loopback hosts only: safe to fetch the server RSA key automatically (see RUNBOOK). */
+export function isLoopback(host: string): boolean {
+  return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+}
+
+/**
+ * Extra mysql client flags for connections that may hit a freshly restarted
+ * MySQL 8 (caching_sha2_password full authentication needs the server RSA key
+ * on a plain connection). Only added for loopback hosts so remote database
+ * hosts keep the secure default (TLS required instead).
+ */
+export function authArgs(env: Record<string, string>): string[] {
+  const host = env.DB_HOST ?? '127.0.0.1';
+  return isLoopback(host) ? ['--get-server-public-key'] : [];
+}
+
 export function sql(env: Record<string, string>, statement: string, database?: string): void {
-  const args = ['-h', env.DB_HOST ?? '127.0.0.1', '-P', env.DB_PORT ?? '3306', '-u', env.DB_USER ?? 'root', '-p' + (env.DB_PASSWORD ?? ''), '--default-character-set=utf8mb4'];
+  const args = ['-h', env.DB_HOST ?? '127.0.0.1', '-P', env.DB_PORT ?? '3306', '-u', env.DB_USER ?? 'root', '-p' + (env.DB_PASSWORD ?? ''), '--default-character-set=utf8mb4', ...authArgs(env)];
   if (database) args.push(database);
   args.push('-e', statement);
   run(mysqlBinary(), args);

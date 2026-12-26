@@ -6,8 +6,12 @@ coverage/
 .env
 .env.local
 .env.*.local
+.env.test
+.env.production
+.env.staging
 storage/
 .local/
+.deploy/
 *.log
 *.pid
 *.tsbuildinfo

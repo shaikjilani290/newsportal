@@ -1,12 +1,13 @@
 import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { ENTITIES } from './entities';
-import { loadEnv } from '../config/env';
+import { assertSafeTestDatabase, isLoopbackHost, loadEnv } from '../config/env';
 
 let dataSource: DataSource | null = null;
 
 export function createDataSource(database?: string): DataSource {
   const env = loadEnv();
+  assertSafeTestDatabase({ ...env, DB_NAME: database ?? env.DB_NAME });
   return new DataSource({
     type: 'mysql',
     host: env.DB_HOST,
@@ -27,6 +28,13 @@ export function createDataSource(database?: string): DataSource {
       supportBigNumbers: true,
       bigNumberStrings: false,
       dateStrings: false,
+      // MySQL 8 defaults to caching_sha2_password. After a server restart the
+      // first authentication runs in "full" mode, which over a plain connection
+      // needs the server RSA public key; mysql2 refuses to fetch it unless
+      // allowPublicKeyRetrieval is set (ER_PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED).
+      // Enabled only for loopback hosts (isLoopbackHost); remote hosts keep the
+      // secure default so they must authenticate over TLS instead.
+      allowPublicKeyRetrieval: isLoopbackHost(env.DB_HOST),
     },
   });
 }

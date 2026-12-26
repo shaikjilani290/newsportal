@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { ensureDir, loadEnvFile, mysqlBinary, root, run } from './_env';
+import { authArgs, ensureDir, loadEnvFile, mysqlBinary, root, run } from './_env';
 
 function portOpen(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     console.log('[setup] MYSQL_ROOT_PASSWORD not set — skipping database provisioning.');
     console.log('[setup] Create the databases once as an admin, then re-run (RUNBOOK.md → Local setup).');
   } else {
-    run(mysqlBinary(), ['-h', env.DB_HOST ?? '127.0.0.1', '-P', env.DB_PORT ?? '3306', '-u', rootUser, ...(rootPass ? ['-p' + rootPass] : []), '-e', "CREATE DATABASE IF NOT EXISTS `" + dbName + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS `" + (env.DB_TEST_NAME ?? dbName + '_test') + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '" + dbUser + "'@'%' IDENTIFIED BY '" + dbPass + "'; GRANT ALL PRIVILEGES ON `" + dbName + "`.* TO '" + dbUser + "'@'%'; GRANT ALL PRIVILEGES ON `" + (env.DB_TEST_NAME ?? dbName + '_test') + "`.* TO '" + dbUser + "'@'%'; FLUSH PRIVILEGES;"]);
+    run(mysqlBinary(), ['-h', env.DB_HOST ?? '127.0.0.1', '-P', env.DB_PORT ?? '3306', '-u', rootUser, ...(rootPass ? ['-p' + rootPass] : []), ...authArgs(env), '-e', "CREATE DATABASE IF NOT EXISTS `" + dbName + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS `" + (env.DB_TEST_NAME ?? dbName + '_test') + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '" + dbUser + "'@'%' IDENTIFIED BY '" + dbPass + "'; GRANT ALL PRIVILEGES ON `" + dbName + "`.* TO '" + dbUser + "'@'%'; GRANT ALL PRIVILEGES ON `" + (env.DB_TEST_NAME ?? dbName + '_test') + "`.* TO '" + dbUser + "'@'%'; FLUSH PRIVILEGES;"]);
   }
   run('pnpm', ['install']);
   run('pnpm', ['--filter', '@news/shared', 'build']);
