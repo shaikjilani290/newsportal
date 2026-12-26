@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { loginSchema, otpRequestSchema, otpVerifySchema, registerReaderSchema } from '@news/shared';
+import { loginSchema, otpRequestSchema, otpVerifySchema, registerReaderSchema, safeRedirectPath } from '@news/shared';
 import { AuthService } from './auth.service';
 import { AppConfigService } from '../config/app-config.service';
 import { CryptoService } from '../common/services/crypto.service';
@@ -135,7 +135,7 @@ return this.auth.googleStatus(this.requestOrigin(req));
 @Get('google/start')
 googleStart(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
 const origin = this.requestOrigin(req);
-const returnTo = typeof req.query.return_to === 'string' ? req.query.return_to : '/account';
+const returnTo = safeRedirectPath(typeof req.query.return_to === 'string' ? req.query.return_to : '/account', '/account');
 const { url, state } = this.auth.googleAuthorizeUrl(origin + '/api/auth/google/callback', returnTo);
 res.cookie('tn_oauth_state', state, { httpOnly: true, secure: this.config.value.COOKIE_SECURE, sameSite: 'lax', domain: this.config.value.COOKIE_DOMAIN || undefined, path: '/api/auth', maxAge: 10 * 60 * 1000 });
 return { url };
@@ -153,7 +153,7 @@ if (!state || !cookieState || state !== cookieState || !code) return res.redirec
 try {
 const result = await this.auth.googleCallback(state, code, req.ip, req.headers['user-agent']);
 this.setCookies(res, result.tokens);
-const target = result.returnTo.startsWith('/') ? result.returnTo : '/account';
+const target = safeRedirectPath(result.returnTo, '/account');
 return res.redirect(303, origin + target + (target.includes('?') ? '&' : '?') + 'google=ok');
 } catch {
 return res.redirect(303, origin + '/login?google=failed');

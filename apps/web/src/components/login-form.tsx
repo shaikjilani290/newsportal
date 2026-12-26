@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, apiBase, login } from '@/lib/client-api';
 import type { AuthUser } from '@/lib/types';
+import { postLoginPath, requestedNext } from '@/lib/auth-redirect';
 
 export function LoginForm() {
   const router = useRouter();
@@ -27,9 +28,7 @@ export function LoginForm() {
     try {
       const result = await login({ email, password, ...(totp ? { totp } : {}) });
       const user = result.user as AuthUser;
-      if (user.role === 'super_admin') router.push('/superadmin');
-      else if (['tenant_admin', 'editor', 'sub_editor', 'reporter', 'moderator', 'ad_manager', 'subscriber'].includes(user.role)) router.push('/admin');
-      else router.push('/account');
+      router.push(postLoginPath(user.role, window.location.search));
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'లాగిన్ విఫలమైంది';
@@ -46,7 +45,7 @@ export function LoginForm() {
       <input id="login-password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded border border-line px-3 py-2.5 outline-none focus:border-brand" placeholder="••••••••" />
       {needsTotp ? <><label htmlFor="login-totp" className="mt-4 block text-xs font-bold uppercase tracking-wider text-muted">ఆథెంటికేటర్ కోడ్</label><input id="login-totp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value)} className="mt-1 w-full rounded border border-line px-3 py-2.5 tracking-[0.5em] outline-none focus:border-brand" placeholder="123456" /></> : null}
       <button disabled={loading} className="mt-5 w-full rounded bg-brand py-3 font-bold text-white disabled:opacity-60">{loading ? 'సైన్ ఇన్...' : 'సైన్ ఇన్'}</button>
-      {googleEnabled ? <><div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-muted"><span className="h-px flex-1 bg-line" />లేదా<span className="h-px flex-1 bg-line" /></div><a href={apiBase() + '/auth/google/start?return_to=' + encodeURIComponent(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('next') ?? '/account')} className="flex w-full items-center justify-center gap-2 rounded border border-line py-2.5 text-sm font-semibold transition hover:border-brand"><span className="font-black text-[#4285F4]">G</span> Googleతో కొనసాగండి</a></> : null}
+      {googleEnabled ? <><div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-muted"><span className="h-px flex-1 bg-line" />లేదా<span className="h-px flex-1 bg-line" /></div><a href={apiBase() + '/auth/google/start?return_to=' + encodeURIComponent(requestedNext(typeof window === 'undefined' ? '' : window.location.search) || '/account')} className="flex w-full items-center justify-center gap-2 rounded border border-line py-2.5 text-sm font-semibold transition hover:border-brand"><span className="font-black text-[#4285F4]">G</span> Googleతో కొనసాగండి</a></> : null}
         <div className="mt-4 flex items-center justify-between text-xs text-muted"><span>కుకీలు అవసరం</span><a href="/account" className="font-semibold text-brand">రీడర్ ఖాతా</a></div>
     </form>
   );

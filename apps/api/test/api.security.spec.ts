@@ -1,10 +1,14 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import cookieParser from 'cookie-parser';
 import { json } from 'express';
+import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { ApiExceptionFilter } from '../src/common/filters/api-exception.filter';
+import { AppConfigService } from '../src/config/app-config.service';
+import { Payment, Tenant } from '../src/database/entities';
 
 const TENANT = 'demo.localtest.me';
 const PLATFORM = 'platform.localtest.me';
@@ -104,13 +108,72 @@ describe('API security contracts', () => {
     expect(text).not.toMatch(/JWT_ACCESS_SECRET|DB_PASSWORD|newsportal_local/);
   });
 
-  it('captures the raw request body for webhook signature verification', async () => {
+  it('rejects an invalid webhook signature on the real webhook route', async () => {
     const response = await request(app.getHttpServer())
-      .post(API + '/payments/webhook/razorpay')
-      .set('Host', PLATFORM)
+      .post(API + '/public/payments/razorpay/webhook')
+      .set('Host', TENANT)
       .set('x-razorpay-signature', 'invalid')
       .set('content-type', 'application/json')
       .send({ event: 'payment.captured', payload: {} });
-    expect([400, 401, 403, 404]).toContain(response.status);
+    // The route must exist (a 404 would mean nothing was exercised) and the
+    // signature check must reject the forged header.
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/signature/i);
+  });
+
+  it('accepts a webhook whose HMAC matches the exact raw request body', async () => {
+    const secret = app.get(AppConfigService).value.RAZORPAY_WEBHOOK_SECRET;
+    // Deliberately include whitespace so re-serialising the parsed body would
+    // produce different bytes: only true raw-body capture can produce a match.
+    const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_test_unknown', order_id: 'order_unknown_' + Date.now(), amount: 4900, status: 'captured' } } } }, null, 2);
+    const signature = createHmac('sha256', secret).update(body).digest('hex');
+    const response = await request(app.getHttpServer())
+      .post(API + '/public/payments/razorpay/webhook')
+      .set('Host', TENANT)
+      .set('x-razorpay-signature', signature)
+      .set('content-type', 'application/json')
+      .send(body);
+    // Nest defaults POST responses to 201; any 2xx acknowledges the webhook.
+    expect(response.status).toBe(201);
+    expect(response.body.ok).toBe(true);
+    expect(response.body.ignored).toBe(true); // unknown order: nothing to apply
+  });
+
+  it('answers a replayed webhook for a captured payment idempotently', async () => {
+    const tenants = app.get(getRepositoryToken(Tenant));
+    const payments = app.get(getRepositoryToken(Payment));
+    const tenant = await tenants.findOne({ where: { slug: 'demo' } });
+    expect(tenant).toBeTruthy();
+    const orderId = 'order_idem_' + Date.now();
+    const payment = await payments.save(payments.create({
+      tenantId: tenant!.id,
+      provider: 'razorpay',
+      idempotencyKey: 'test-webhook-idem-' + Date.now(),
+      amount: 4900,
+      currency: 'INR',
+      status: 'captured',
+      payload: { orderId, planCode: 'monthly' },
+    }));
+    try {
+      const secret = app.get(AppConfigService).value.RAZORPAY_WEBHOOK_SECRET;
+      const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_test_replay', order_id: orderId, amount: 4900, status: 'captured' } } } });
+      const signature = createHmac('sha256', secret).update(body).digest('hex');
+      const replay = await request(app.getHttpServer())
+        .post(API + '/public/payments/razorpay/webhook')
+        .set('Host', TENANT)
+        .set('x-razorpay-signature', signature)
+        .set('x-razorpay-event-id', 'evt_test_replay')
+        .set('content-type', 'application/json')
+        .send(body);
+      expect(replay.status).toBe(201);
+      expect(replay.body.ok).toBe(true);
+      expect(replay.body.duplicate).toBe(true);
+      // The replay must not re-apply: no subscription side effects on the row.
+      const still = await payments.findOne({ where: { id: payment.id } });
+      expect(still?.status).toBe('captured');
+      expect(still?.subscriptionId).toBeNull();
+    } finally {
+      await payments.delete({ id: payment.id });
+    }
   });
 });

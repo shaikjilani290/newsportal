@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } 
 import type { Request } from 'express';
 import { AppConfigService } from '../../config/app-config.service';
 import { TenantContextService } from '../context/tenant-context';
+import { isValidInternalToken } from '../utils/internal-token';
 
 interface Bucket { count: number; resetAt: number }
 
@@ -15,6 +16,15 @@ export class RateLimitGuard implements CanActivate {
     const request = ctx.switchToHttp().getRequest<Request>();
     const route = request.path;
     const isAuth = /\/(auth\/login|auth\/otp|auth\/reader)/.test(route) || route.includes('/tips') || route.includes('/comments');
+    // Trusted server-to-server calls (Next.js -> API, verified by the shared
+    // internal token) are the application's own infrastructure and must not
+    // consume the per-client rate-limit budget: behind one proxy every page
+    // load would otherwise draw from a single shared bucket and legitimate
+    // traffic would start receiving 429s under normal concurrency. Sensitive
+    // endpoints (login, OTP, registration, tips, comments) are never exempt,
+    // so an internal caller cannot be used to brute-force them either.
+    const internal = isValidInternalToken(request.headers['x-internal-token'], this.config.value.INTERNAL_API_TOKEN);
+    if (internal && !isAuth) return true;
     const max = isAuth ? 12 : this.config.value.RATE_LIMIT_MAX;
     const windowMs = (isAuth ? 60 : this.config.value.RATE_LIMIT_WINDOW_SECONDS) * 1000;
     const tenant = this.context.get()?.tenantId ?? 'platform';

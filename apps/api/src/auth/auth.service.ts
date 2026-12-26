@@ -5,7 +5,7 @@ import { MoreThan, Repository } from 'typeorm';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
 import { randomInt, createHash } from 'node:crypto';
-import { passwordSchema, permissionsForRole, type AuthUser, type UserRole } from '@news/shared';
+import { passwordSchema, permissionsForRole, safeRedirectPath, type AuthUser, type UserRole } from '@news/shared';
 import { AppConfigService } from '../config/app-config.service';
 import { TenantContextService } from '../common/context/tenant-context';
 import { AuditService } from '../common/services/audit.service';
@@ -257,7 +257,7 @@ googleAuthorizeUrl(redirectUri: string, returnTo = '/account'): { url: string; s
   if (!this.googleConfigured()) throw new BadRequestException('Google sign-in is not configured');
   const ctx = this.context.getOrThrow();
   if (ctx.isPlatform || !ctx.tenantId) throw new ForbiddenException('Google sign-in is available on a publication site');
-  const payload = { tenantId: ctx.tenantId, exp: Math.floor(Date.now() / 1000) + 600, returnTo: returnTo.startsWith('/') ? returnTo : '/account', redirectUri };
+  const payload = { tenantId: ctx.tenantId, exp: Math.floor(Date.now() / 1000) + 600, returnTo: safeRedirectPath(returnTo, '/account'), redirectUri };
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const state = encoded + '.' + this.crypto.hmac(encoded, 'oauth:' + this.config.value.CSRF_SECRET);
   const params = new URLSearchParams({
@@ -332,7 +332,7 @@ async googleCallback(state: string, code: string, ip?: string, userAgent?: strin
   }
   await this.users.update(user.id, { lastLoginAt: new Date() });
   await this.audit.record('auth.login.google', 'user', user.id, { role: user.role }, ip);
-  return { tokens: await this.issue(user, ip, userAgent), returnTo: decoded.returnTo };
+  return { tokens: await this.issue(user, ip, userAgent), returnTo: safeRedirectPath(decoded.returnTo, '/account') };
 }
 
 async impersonate(token: string): Promise<TokenPair> {

@@ -1,5 +1,13 @@
 import { z } from 'zod';
 import { ALL_ROLES, ARTICLE_STATUSES, COMMENT_STATUSES, PLAN_CODES } from './constants';
+import { isSafeHttpUrl, safeRedirectPath } from './url';
+
+const safeHttpUrlSchema = z.string().trim().max(2000).refine((v) => isSafeHttpUrl(v), 'Enter a valid http(s) URL');
+const safeOptionalHttpUrlSchema = z.union([safeHttpUrlSchema, z.literal(''), z.null()]).optional();
+const safeInternalPathSchema = z.string().trim().min(1).max(500).refine(
+  (v) => safeRedirectPath(v, '') === v,
+  'Enter a site-relative path that starts with a single /',
+);
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 export const passwordSchema = z
@@ -65,7 +73,7 @@ export const articleSchema = z.object({
   publishedAt: z.string().datetime().optional().nullable(),
   seoTitle: z.string().max(200).optional().nullable(),
   seoDescription: z.string().max(400).optional().nullable(),
-  canonicalUrl: z.string().url().max(500).optional().nullable(),
+  canonicalUrl: z.string().trim().max(500).refine((v) => v === '' || isSafeHttpUrl(v), 'Enter a valid http(s) URL').optional().nullable(),
   allowComments: z.boolean().default(true),
   isPremium: z.boolean().default(false),
 });
@@ -81,7 +89,7 @@ export const spotNewsSchema = z.object({
   categoryId: z.string().uuid(),
   districtId: z.string().uuid().optional().nullable(),
   imageId: z.string().uuid().optional().nullable(),
-  videoUrl: z.string().url().max(1000).optional().nullable(),
+  videoUrl: safeOptionalHttpUrlSchema,
   audioId: z.string().uuid().optional().nullable(),
   credit: z.string().trim().max(120).optional().nullable(),
   isBreaking: z.boolean().default(false),
@@ -135,7 +143,10 @@ export const districtSchema = z.object({
 export const menuItemSchema = z.object({
   labelTe: z.string().trim().min(1).max(80),
   labelEn: z.string().trim().max(80).optional(),
-  url: z.string().trim().min(1).max(500),
+  url: z.string().trim().min(1).max(500).refine(
+    (v) => safeRedirectPath(v, '') === v || isSafeHttpUrl(v),
+    'Menu links must be a site path (/category/news) or an http(s) URL',
+  ),
   children: z.array(z.any()).max(30).default([]),
   sortOrder: z.number().int().default(0),
   isActive: z.boolean().default(true),
@@ -164,8 +175,8 @@ export const settingsSchema = z.object({
   language: z.enum(['te','en']).optional(),
   timezone: z.string().max(60).optional(),
   analyticsGaId: z.string().max(40).optional().nullable(),
-  social: z.record(z.string().url().max(500)).optional(),
-  liveTvUrl: z.string().url().max(500).optional().nullable(),
+  social: z.record(safeOptionalHttpUrlSchema).optional(),
+  liveTvUrl: safeOptionalHttpUrlSchema,
   senderName: z.string().max(120).optional(),
   senderEmail: emailSchema.optional(),
   razorpayKeyId: z.string().max(120).optional().nullable(),
@@ -239,7 +250,7 @@ export const adSchema = z.object({
   slot: z.enum(['header','home-middle','article-top','article-bottom','sidebar','epaper','footer','sticky-mobile']),
   type: z.enum(['image','html','adsense']),
   imageKey: z.string().max(500).optional().nullable(),
-  targetUrl: z.string().url().max(1000).optional().nullable(),
+  targetUrl: safeOptionalHttpUrlSchema,
   html: z.string().max(5000).optional().nullable(),
   adsenseCode: z.string().max(5000).optional().nullable(),
   startsAt: z.string().datetime().optional().nullable(),
@@ -249,13 +260,19 @@ export const adSchema = z.object({
 export const pushSchema = z.object({
   title: z.string().trim().min(3).max(160),
   body: z.string().trim().min(3).max(500),
-  url: z.string().trim().min(1).max(500).default('/'),
+  url: z.string().trim().min(1).max(500).refine(
+    (v) => safeRedirectPath(v, '') === v || isSafeHttpUrl(v),
+    'Push links must be a site path (/) or an http(s) URL',
+  ).default('/'),
   topics: z.array(z.string().max(50)).max(20).default([]),
   articleId: z.string().uuid().optional().nullable(),
 });
 export const redirectSchema = z.object({
-  fromPath: z.string().trim().min(1).max(500).startsWith('/'),
-  toPath: z.string().trim().min(1).max(500),
+  fromPath: safeInternalPathSchema,
+  toPath: z.string().trim().min(1).max(500).refine(
+    (v) => safeRedirectPath(v, '') === v || isSafeHttpUrl(v),
+    'Redirects must target a site path (/news) or an http(s) URL',
+  ),
   statusCode: z.union([z.literal(301), z.literal(302), z.literal(308)]).default(301),
 });
 export const pageSchema = z.object({
@@ -276,7 +293,7 @@ export const webStorySchema = z.object({
 export const videoSchema = z.object({
   titleTe: z.string().trim().min(3).max(200),
   source: z.enum(['youtube','hls']),
-  sourceUrl: z.string().url().max(1000),
+  sourceUrl: safeHttpUrlSchema,
   thumbnailKey: z.string().max(500).optional().nullable(),
   categoryId: z.string().uuid().optional().nullable(),
   isPublished: z.boolean().default(false),
@@ -314,7 +331,6 @@ export const domainVerifySchema = z.object({ force: z.boolean().default(false) }
 export const impersonateSchema = z.object({ userId: z.string().uuid() });
 export const jobRetrySchema = z.object({ id: z.string().uuid() });
 export const pushTestSchema = z.object({ subscriptionId: z.string().uuid().optional() });
-export const revalidateSchema = z.object({ tenantId: z.string().uuid(), tags: z.array(z.string()).max(30) });
 export const storageMigrateSchema = z.object({ from: z.enum(['local','gateway']), to: z.enum(['local','gateway']) });
 
 export type LoginInput = z.infer<typeof loginSchema>;

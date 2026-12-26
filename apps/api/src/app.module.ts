@@ -42,7 +42,8 @@ import { PaymentsModule } from './payments/payments.module';
   ],
   controllers: [HealthController, MediaController],
   providers: [
-    { provide: APP_GUARD, useClass: RateLimitGuard },
+    RateLimitGuard,
+    { provide: APP_GUARD, useExisting: RateLimitGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
