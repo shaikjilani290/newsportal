@@ -13,8 +13,14 @@ const nextConfig = {
   output: 'standalone',
   images: {
     remotePatterns: [
+      // Canonical media origin: /api/media/* proxied to the NestJS API by the
+      // dev middleware and by Caddy in production. Legacy /media/* stays
+      // allowed so previously generated absolute URLs keep working.
+      { protocol: 'http', hostname: '127.0.0.1', port: '4000', pathname: '/api/media/**' },
+      { protocol: 'http', hostname: 'localhost', port: '4000', pathname: '/api/media/**' },
       { protocol: 'http', hostname: '127.0.0.1', port: '4000', pathname: '/media/**' },
       { protocol: 'http', hostname: 'localhost', port: '4000', pathname: '/media/**' },
+      { protocol: 'https', hostname: '**', pathname: '/api/media/**' },
       { protocol: 'https', hostname: '**', pathname: '/media/**' },
     ],
     formats: ['image/webp'],

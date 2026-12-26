@@ -22,6 +22,7 @@ function mediaJson(media: Media | null | undefined): Record<string, string> {
 }
 
 @Injectable()
+// Public read endpoints (tenant-scoped, no auth required).
 export class PublicService {
   constructor(
     private readonly dataSource: DataSource,
@@ -244,8 +245,12 @@ export class PublicService {
     const tenantId = tenant.id;
     const blocks = await this.blocks.find({ where: { tenantId, isActive: true }, order: { sortOrder: 'ASC' } });
     const now = new Date();
+    // IDs only: the summaries are re-fetched below, so loading full entities
+    // (including article bodies) here would transfer HTML we immediately throw
+    // away.
     const breaking = await this.articles
       .createQueryBuilder('a')
+      .select('a.id')
       .where('a.tenant_id = :tenantId AND a.status = :status AND a.is_breaking = 1', { tenantId, status: 'published' })
       .andWhere('a.published_at <= :now AND (a.published_at >= :since)', { now, since: new Date(now.getTime() - 24 * 3600 * 1000) })
       .orderBy('a.published_at', 'DESC')
@@ -258,15 +263,17 @@ export class PublicService {
       this.articleSummaries({ pageSize: 8, sort: 'popular' }),
     ]);
     const categories = await this.categoriesList();
-    const renderedBlocks: Array<Record<string, unknown>> = [];
-    for (const block of blocks) {
+    // Homepage category blocks are independent queries: run them together
+    // instead of one round trip per block.
+    const renderedBlocks = (await Promise.all(blocks.map(async (block) => {
       if (block.type === 'category' && block.categoryId) {
         const category = categories.find((c) => c.id === block.categoryId);
-        if (!category) continue;
+        if (!category) return null;
         const data = await this.articleSummaries({ categorySlug: category.slug, pageSize: 6, sort: 'latest' });
-        renderedBlocks.push({ id: block.id, type: block.type, titleTe: block.titleTe ?? category.nameTe, titleEn: block.titleEn ?? category.nameEn, category, articles: data.items, config: block.config ?? {} });
+        return { id: block.id, type: block.type, titleTe: block.titleTe ?? category.nameTe, titleEn: block.titleEn ?? category.nameEn, category, articles: data.items, config: block.config ?? {} };
       }
-    }
+      return null;
+    }))).filter((block): block is NonNullable<typeof block> => block !== null);
     const [photoArticles, videos, stories, podcasts, cartoon, horoscope, ads, notifications] = await Promise.all([
       this.articleSummaries({ categorySlug: 'photo-gallery', pageSize: 8 }).then((r) => r.items),
       this.videos.find({ where: { tenantId, isPublished: true }, order: { createdAt: 'DESC' }, take: 4 }).then((rows) => rows.map((v) => ({ id: v.id, title: v.titleTe, source: v.source, url: v.sourceUrl, thumbnailUrl: this.mediaUrl(v.thumbnailKey) }))),

@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, Repository } from 'typeorm';
-import sanitizeHtml from 'sanitize-html';
 import { articleSchema, type ArticleStatus, type UserRole, slugify } from '@news/shared';
 import type { z } from 'zod';
 import {
@@ -9,32 +8,12 @@ import {
 } from '../database/entities';
 import { TenantContextService } from '../common/context/tenant-context';
 import { AuditService } from '../common/services/audit.service';
+import { sanitizeRichText } from '../common/utils/sanitize';
 import { AdminCommonService } from './admin-common.service';
 import { RevalidateService } from './revalidate.service';
 
-const allowedTags = sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'iframe', 'video', 'source', 'audio']);
-const sanitizeOptions: sanitizeHtml.IOptions = {
-  allowedTags,
-  allowedAttributes: {
-    ...sanitizeHtml.defaults.allowedAttributes,
-    '*': ['class', 'style', 'dir', 'lang'],
-    img: ['src', 'srcset', 'alt', 'title', 'width', 'height', 'loading'],
-    a: ['href', 'name', 'target', 'rel'],
-    iframe: ['src', 'width', 'height', 'allow', 'allowfullscreen', 'frameborder', 'title'],
-    video: ['src', 'poster', 'controls', 'width', 'height'],
-    source: ['src', 'type'],
-    audio: ['src', 'controls'],
-  },
-  allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-  allowedIframeHostnames: ['www.youtube.com', 'youtube.com', 'player.vimeo.com', 'www.instagram.com', 'platform.twitter.com'],
-  transformTags: {
-    a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer nofollow' }),
-    iframe: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
-  },
-};
-
 function cleanBody(html: string): string {
-  return sanitizeHtml(html, sanitizeOptions);
+  return sanitizeRichText(html);
 }
 
 function readingMinutes(body: string): number {

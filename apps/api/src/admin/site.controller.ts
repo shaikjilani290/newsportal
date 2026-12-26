@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/commo
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { SiteService } from './site.service';
 
-@Controller('admin/site')
+@Controller(['admin/site', 'admin'])
 export class SiteController {
   constructor(private readonly service: SiteService) {}
 
@@ -13,6 +13,7 @@ export class SiteController {
 
   @Get('menus') @RequirePermissions('menu.manage') menus() { return this.service.listMenus(); }
   @Post('menus') @RequirePermissions('menu.manage') upsertMenu(@Body() body: unknown) { return this.service.upsertMenu(body); }
+  @Patch('menus/:id') @RequirePermissions('menu.manage') updateMenu(@Param('id') id: string, @Body() body: unknown) { return this.service.upsertMenu(body, id); }
   @Delete('menus/:id') @RequirePermissions('menu.manage') deleteMenu(@Param('id') id: string) { return this.service.deleteMenu(id); }
 
   @Get('ads') @RequirePermissions('ad.manage') ads() { return this.service.listAds(); }

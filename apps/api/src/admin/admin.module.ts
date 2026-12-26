@@ -19,6 +19,7 @@ import { ContentController } from './content.controller';
 import { ContentService } from './content.service';
 import { AdminCommonService } from './admin-common.service';
 import { RevalidateService } from './revalidate.service';
+import { ScheduledPublishService } from './scheduled-publish.service';
 import { PublicSpotController } from '../public/public-spot.controller';
 import { SiteController } from './site.controller';
 import { SiteService } from './site.service';
@@ -39,8 +40,8 @@ import { AnalyticsService } from './analytics.service';
   ],
   providers: [
     ArticlesService, MediaService, TaxonomyService, SettingsService, UsersService, ContentService,
-    AdminCommonService, RevalidateService, SiteService, SubscriptionsService, AnalyticsService,
+    AdminCommonService, RevalidateService, ScheduledPublishService, SiteService, SubscriptionsService, AnalyticsService,
   ],
-  exports: [AdminCommonService, RevalidateService],
+  exports: [AdminCommonService, RevalidateService, ScheduledPublishService],
 })
 export class AdminModule {}

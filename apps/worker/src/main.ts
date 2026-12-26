@@ -12,7 +12,7 @@ async function handle(job: Awaited<ReturnType<typeof claimJob>>): Promise<void> 
     let result: Record<string, unknown> = {};
     if (job.type === 'epaper.process') result = await processEpaper(job.payload ?? {});
     else if (job.type === 'invoice.generate') result = await processInvoice(job.payload ?? {});
-    else if (job.type === 'revalidate') { await revalidate(Array.isArray((job.payload as { tags?: string[] } | null)?.tags) ? (job.payload as { tags: string[] }).tags : []); result = { ok: true }; }
+    else if (job.type === 'revalidate') { await revalidate(Array.isArray((job.payload as { tags?: string[] } | null)?.tags) ? (job.payload as { tags: string[] }).tags : []); result = { ok: true, skipped: true, reason: 'pages are rendered dynamically' }; }
     else throw new Error('Unknown job type: ' + job.type);
     await completeJob(job.id, result);
   } catch (error) {

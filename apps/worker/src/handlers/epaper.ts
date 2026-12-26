@@ -72,7 +72,6 @@ export async function processEpaper(payload: Record<string, unknown>): Promise<R
     }
     await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
     await pool.execute("UPDATE epaper_editions SET status = 'ready', page_count = ?, pages_prefix = ?, ready_at = UTC_TIMESTAMP(6), error = NULL, updated_at = UTC_TIMESTAMP(6) WHERE id = ? AND tenant_id = ?", [created.length, prefix, editionId, tenantId]);
-    await revalidate(['epaper', 'epaper:' + editionId]);
     return { pages: created.length, prefix };
   } catch (error) {
     await pool.execute('UPDATE epaper_editions SET status = ?, error = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ? AND tenant_id = ?', ['failed', (error instanceof Error ? error.message : String(error)).slice(0, 1000), editionId, tenantId]);
@@ -80,14 +79,11 @@ export async function processEpaper(payload: Record<string, unknown>): Promise<R
   }
 }
 
-export async function revalidate(tags: string[]): Promise<void> {
-  if (!workerConfig.revalidateUrl) return;
-  try {
-    await fetch(workerConfig.revalidateUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-revalidate-secret': workerConfig.revalidateSecret },
-      body: JSON.stringify({ tags }),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch { /* revalidation is best effort */ }
+/**
+ * Public pages are rendered dynamically, so there is no ISR cache to purge.
+ * Older queue rows may still carry a `revalidate` job; they complete as a
+ * no-op instead of POSTing to a non-existent web endpoint.
+ */
+export async function revalidate(_tags: string[]): Promise<void> {
+  return;
 }

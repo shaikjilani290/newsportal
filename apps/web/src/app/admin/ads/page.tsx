@@ -39,7 +39,7 @@ export default function AdsPage() {
         html: ad.html ?? '', adsenseCode: ad.adsenseCode ?? '', isActive: ad.isActive,
         startsAt: ad.startsAt ? ad.startsAt.slice(0, 16) : '', endsAt: ad.endsAt ? ad.endsAt.slice(0, 16) : '',
       });
-      setImage(ad.imageKey ? { id: '', key: ad.imageKey, url: '/media/' + ad.imageKey, variants: {}, alt: null, caption: null, width: 0, height: 0, mime: '', size: 0, createdAt: '' } : null);
+      setImage(ad.imageKey ? { id: '', key: ad.imageKey, url: '/api/media/' + ad.imageKey, variants: {}, alt: null, caption: null, width: 0, height: 0, mime: '', size: 0, createdAt: '' } : null);
     } else { setEditing(null); setForm({ ...blank }); setImage(null); }
     setShow(true);
   }
@@ -87,7 +87,7 @@ export default function AdsPage() {
                   <button onClick={() => remove(ad.id)} className="rounded p-1.5 text-neutral-400 hover:text-red-700"><Trash2 size={14} /></button>
                 </div>
               </div>
-              {ad.imageKey ? <img src={'/media/' + ad.imageKey} alt="" className="mt-2 h-24 w-full rounded object-cover" /> : null}
+              {ad.imageKey ? <img src={'/api/media/' + ad.imageKey} alt="" className="mt-2 h-24 w-full rounded object-cover" /> : null}
               <p className="mt-2 text-xs text-muted">{ad.impressions.toLocaleString('te-IN')} ఇంప్రెషన్లు · {ad.clicks.toLocaleString('te-IN')} క్లిక్కులు</p>
             </Card>
           ))}

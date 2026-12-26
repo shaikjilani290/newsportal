@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import sanitizeHtml from 'sanitize-html';
 import {
   adSchema, homepageLayoutSchema, menuSchema, pageSchema, redirectSchema, spotNewsSchema,
 } from '@news/shared';
@@ -10,14 +9,10 @@ import {
 } from '../database/entities';
 import { TenantContextService } from '../common/context/tenant-context';
 import { AuditService } from '../common/services/audit.service';
+import { sanitizeAdHtml, sanitizeAdsenseCode, sanitizePageHtml } from '../common/utils/sanitize';
 import { RevalidateService } from './revalidate.service';
 
-const safePage = (html: string) => sanitizeHtml(html, {
-  allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'h1', 'h2', 'figure', 'figcaption', 'iframe']),
-  allowedAttributes: { a: ['href', 'name', 'target', 'rel'], img: ['src', 'alt', 'width', 'height', 'loading'], iframe: ['src', 'width', 'height', 'allowfullscreen', 'title'] },
-  allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-  allowedIframeHostnames: ['www.youtube.com', 'youtube.com', 'player.vimeo.com'],
-});
+const safePage = (html: string) => sanitizePageHtml(html);
 
 @Injectable()
 export class ContentService {
@@ -108,8 +103,8 @@ export class ContentService {
     if (!ad) ad = this.adRepo.create({ tenantId: this.tenantId });
     Object.assign(ad, {
       name: data.name, slot: data.slot, type: data.type, imageKey: data.imageKey ?? null, targetUrl: data.targetUrl ?? null,
-      html: data.html ? sanitizeHtml(data.html, { allowedTags: ['a', 'img', 'div', 'span', 'p', 'strong', 'em'], allowedAttributes: { a: ['href', 'target', 'rel'], img: ['src', 'alt', 'width', 'height'], '*': ['class', 'style'] }, allowedSchemes: ['http', 'https'] }) : null,
-      adsenseCode: data.adsenseCode ?? null, startsAt: data.startsAt ? new Date(data.startsAt) : null, endsAt: data.endsAt ? new Date(data.endsAt) : null, isActive: data.isActive,
+      html: data.html ? sanitizeAdHtml(data.html) : null,
+      adsenseCode: data.adsenseCode ? sanitizeAdsenseCode(data.adsenseCode) : null, startsAt: data.startsAt ? new Date(data.startsAt) : null, endsAt: data.endsAt ? new Date(data.endsAt) : null, isActive: data.isActive,
     });
     await this.adRepo.save(ad);
     await this.audit.record('ad.save', 'ad', ad.id, { slot: ad.slot });

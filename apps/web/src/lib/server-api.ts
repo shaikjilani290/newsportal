@@ -24,7 +24,14 @@ export const tenantContext = cache(async (): Promise<{ isPlatform: boolean; slug
     return { isPlatform: true, slug: '', host: clean, found: true };
   }
   try {
-    const res = await fetch(INTERNAL_URL + '/api/public/tenant/resolve?host=' + encodeURIComponent(clean), { cache: 'no-store' });
+    const res = await fetch(INTERNAL_URL + '/api/public/tenant/resolve?host=' + encodeURIComponent(clean), {
+      cache: 'no-store',
+      // Server-to-server call: carry the shared internal token so it is
+      // recognised as trusted infrastructure and does not draw from the
+      // external per-client rate-limit bucket (which would otherwise 429
+      // under normal traffic and break tenant resolution for every page).
+      headers: { 'x-internal-token': process.env.INTERNAL_API_TOKEN ?? '' },
+    });
     if (!res.ok) return { isPlatform: false, slug: '', host: clean, found: false };
     const data = (await res.json()) as { found: boolean; isPlatform: boolean; slug: string | null };
     return { isPlatform: data.isPlatform, slug: data.slug ?? '', host: clean, found: data.found };

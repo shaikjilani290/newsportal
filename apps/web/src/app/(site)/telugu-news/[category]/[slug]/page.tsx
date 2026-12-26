@@ -17,9 +17,6 @@ function articleId(slug: string): string | null {
   const match = slug.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   return match ? match[1] : null;
 }
-function canonicalUrl(path: string): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://demo.localtest.me:3000') + path;
-}
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = articleId(params.slug);
   if (!id) return {};

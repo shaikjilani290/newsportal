@@ -6,23 +6,8 @@ import { ContentService } from './content.service';
 export class ContentController {
   constructor(private readonly service: ContentService) {}
 
-  @Get('menus') @RequirePermissions('menu.manage') menus() { return this.service.menus(); }
-  @Post('menus') @RequirePermissions('menu.manage') createMenu(@Body() body: unknown) { return this.service.saveMenu(null, body); }
-  @Patch('menus/:id') @RequirePermissions('menu.manage') updateMenu(@Param('id') id: string, @Body() body: unknown) { return this.service.saveMenu(id, body); }
-  @Delete('menus/:id') @RequirePermissions('menu.manage') deleteMenu(@Param('id') id: string) { return this.service.deleteMenu(id); }
-
   @Get('homepage') @RequirePermissions('homepage.manage') layout() { return this.service.layout(); }
   @Post('homepage') @RequirePermissions('homepage.manage') saveLayout(@Body() body: unknown) { return this.service.saveLayout(body); }
-
-  @Get('pages') @RequirePermissions('page.manage') pages() { return this.service.pages(); }
-  @Post('pages') @RequirePermissions('page.manage') createPage(@Body() body: unknown) { return this.service.savePage(null, body); }
-  @Patch('pages/:id') @RequirePermissions('page.manage') updatePage(@Param('id') id: string, @Body() body: unknown) { return this.service.savePage(id, body); }
-  @Delete('pages/:id') @RequirePermissions('page.manage') deletePage(@Param('id') id: string) { return this.service.deletePage(id); }
-
-  @Get('ads') @RequirePermissions('ad.manage') ads() { return this.service.ads(); }
-  @Post('ads') @RequirePermissions('ad.manage') createAd(@Body() body: unknown) { return this.service.saveAd(null, body); }
-  @Patch('ads/:id') @RequirePermissions('ad.manage') updateAd(@Param('id') id: string, @Body() body: unknown) { return this.service.saveAd(id, body); }
-  @Delete('ads/:id') @RequirePermissions('ad.manage') deleteAd(@Param('id') id: string) { return this.service.deleteAd(id); }
 
   @Get('redirects') @RequirePermissions('settings.manage') redirects() { return this.service.redirects(); }
   @Post('redirects') @RequirePermissions('settings.manage') createRedirect(@Body() body: unknown) { return this.service.saveRedirect(null, body); }

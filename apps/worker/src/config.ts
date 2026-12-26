@@ -22,7 +22,7 @@ export const workerConfig = {
   },
   storageDriver: (process.env.STORAGE_DRIVER ?? 'local') as 'local' | 'gateway',
   storageLocalRoot: resolveFromRepo(process.env.STORAGE_LOCAL_ROOT ?? './.local/storage'),
-  storagePublicBase: (process.env.STORAGE_PUBLIC_BASE_URL ?? 'http://127.0.0.1:4000/media').replace(/\/$/, ''),
+  storagePublicBase: (process.env.STORAGE_PUBLIC_BASE_URL ?? '/api/media').replace(/\/$/, ''),
   gatewayUrl: (process.env.GATEWAY_URL ?? 'http://127.0.0.1:8081').replace(/\/$/, ''),
   gatewayPublicUrl: (process.env.GATEWAY_PUBLIC_URL ?? 'http://127.0.0.1:8081/public').replace(/\/$/, ''),
   gatewaySecret: process.env.GATEWAY_SECRET ?? 'dev-gateway-secret-change-me',
@@ -30,8 +30,6 @@ export const workerConfig = {
   pollIntervalMs: Number(process.env.WORKER_POLL_MS ?? 2000),
   stuckJobMinutes: Number(process.env.WORKER_STUCK_MINUTES ?? 20),
   concurrency: Number(process.env.WORKER_CONCURRENCY ?? 2),
-  revalidateUrl: process.env.WEB_REVALIDATE_URL ?? '',
-  revalidateSecret: process.env.REVALIDATE_SECRET ?? '',
   vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:ops@newsportal.local',
   invoiceGstPercent: Number(process.env.INVOICE_GST_PERCENT ?? 18),
   invoiceSeller: {
