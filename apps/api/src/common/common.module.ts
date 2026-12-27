@@ -1,18 +1,26 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuditLog, Tenant, TenantDomain } from '../database/entities';
+import {
+  AuditLog, Coupon, DomainProvisioningLog, DomainRenewal, Plan, PlatformInvoice, PlatformNotification,
+  PlatformPayment, Tenant, TenantDomain, TenantSubscription,
+} from '../database/entities';
 import { AppConfigService } from '../config/app-config.service';
 import { AuditService } from './services/audit.service';
 import { MemoryCacheService, RedisCacheService } from './services/cache.service';
 import { CryptoService } from './services/crypto.service';
 import { LogMailService, SmtpMailService } from './services/mail.service';
+import { DomainProvisioningService } from './services/domain-provisioning.service';
+import { PlatformNotificationsService } from './services/platform-notifications.service';
 import { TenantContextService } from './context/tenant-context';
 import { TenantResolverService } from './tenant/tenant-resolver.service';
 import { TenantMiddleware } from './tenant/tenant.middleware';
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([Tenant, TenantDomain, AuditLog])],
+  imports: [TypeOrmModule.forFeature([
+    Tenant, TenantDomain, AuditLog, Plan, TenantSubscription, DomainProvisioningLog, DomainRenewal,
+    PlatformInvoice, PlatformPayment, PlatformNotification, Coupon,
+  ])],
   providers: [
     AppConfigService,
     TenantContextService,
@@ -20,6 +28,8 @@ import { TenantMiddleware } from './tenant/tenant.middleware';
     TenantMiddleware,
     CryptoService,
     AuditService,
+    PlatformNotificationsService,
+    DomainProvisioningService,
     MemoryCacheService,
     LogMailService,
     SmtpMailService,
@@ -38,7 +48,8 @@ import { TenantMiddleware } from './tenant/tenant.middleware';
   ],
   exports: [
     AppConfigService, TenantContextService, TenantResolverService, TenantMiddleware,
-    CryptoService, AuditService, 'CACHE_SERVICE', 'MAIL_SERVICE',
+    CryptoService, AuditService, DomainProvisioningService, PlatformNotificationsService,
+    'CACHE_SERVICE', 'MAIL_SERVICE',
   ],
 })
 export class CommonModule {}

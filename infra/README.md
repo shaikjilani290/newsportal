@@ -2,8 +2,10 @@
 
 Target: Ubuntu 24.04 LTS, 4 vCPU / 8 GB RAM minimum, 80 GB SSD.
 
-Two reverse-proxy options are shipped: **Nginx + Certbot** (`infra/nginx/`, primary
-Ubuntu path) and **Caddy** (`infra/Caddyfile`, zero-config ACME option). Use one.
+Two reverse-proxy options are shipped: **Caddy On-Demand TLS** (`infra/Caddyfile`,
+recommended: automatic certificates for unlimited tenant domains with no per-tenant
+edits or reloads) and **Nginx + Certbot** (`infra/nginx/`, manual per-domain
+certificates). Use one proxy on ports 80/443.
 
 > Every command in this file must be run on the target Ubuntu host. The configurations
 > were reviewed on Windows but live validation (`nginx -t`, Certbot, UFW, reboot) is
@@ -23,7 +25,7 @@ sudo apt install -y nodejs
 sudo corepack enable
 ```
 
-Caddy alternative: install `caddy` from its official apt repo instead of
+Caddy alternative: install `caddy` from its official apt repo (see section 6) instead of
 `nginx certbot python3-certbot-nginx` and copy `infra/Caddyfile`.
 
 Create the service user and layout:
@@ -111,7 +113,51 @@ curl -fsS http://127.0.0.1:4000/health
 
 ## 6. Reverse proxy, TLS and firewall
 
-### Nginx + Certbot (primary)
+### Caddy On-Demand TLS (recommended for multi-tenant domains)
+
+Install Caddy from the official apt repository (not the older Ubuntu package), then
+copy the shipped config. It contains an explicit block for the platform host and a
+catch-all `https://` block that serves every tenant domain, alias and platform
+subdomain.
+
+```bash
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update && sudo apt install -y caddy
+sudo cp infra/Caddyfile /etc/caddy/Caddyfile
+# edit the ACME e-mail and platform hostname in /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+If Nginx is also installed, stop and disable it first (`sudo systemctl disable --now
+nginx`) so Caddy owns ports 80/443. Other applications on the VPS stay online: add one
+site block per existing hostname to `/etc/caddy/Caddyfile` (for example
+`shop.example.com { reverse_proxy 127.0.0.1:8081 }`); Caddy matches exact hosts before
+the catch-all tenant block.
+
+How automatic SSL works:
+
+1. The Super Admin creates/verifies a tenant domain. The API validates the hostname and
+   stores it in `tenant_domains`.
+2. The first HTTPS request to that hostname makes Caddy call
+   `GET http://127.0.0.1:4000/api/public/domain/ask?domain=<host>`.
+3. The API answers `200` only when the domain is verified/active, not suspended or
+   expired, and belongs to an active or trial tenant; otherwise `403`. Unknown and
+   unauthorized hosts never get a certificate.
+4. Caddy issues the certificate through ACME and renews it automatically. The API never
+   executes shell commands, and no port or vhost change is needed per tenant.
+5. DNS for a domain must already point to this VPS. A DNS `A` record is created by the
+   operator or registrar; the app validates domain names and rejects injection attempts.
+
+Set `PROVISIONING_MODE=caddy_ondemand` in `.env` (the default). The API checks the live
+TLS certificate when provisioning/renewing; in production a new domain stays
+`provisioning` until the first HTTPS request completes the handshake, then becomes
+`ssl_active`. Use `PROVISIONING_MODE=manual` with the Nginx path below if you do not run
+Caddy.
+
+### Nginx + Certbot (manual per-domain certificates)
 
 ```bash
 sudo mkdir -p /etc/nginx/snippets
@@ -129,7 +175,9 @@ sudo certbot renew --dry-run
 `news-portal.conf` strips browser-supplied `X-Internal-Token`, `X-Tenant-Slug`,
 `X-Platform-Context` and `X-Revalidate-Secret`, sets the real public Host/HTTPS scheme,
 proxies `/api/*` and `/media/*` to the API, sets `client_max_body_size 210m`, and
-repeats per tenant hostname. Wildcard tenant domains need a DNS-01 challenge.
+repeats per tenant hostname. Wildcard tenant domains need a DNS-01 challenge. This path
+requires a server-block edit and a certificate per new domain; use `PROVISIONING_MODE=manual`
+so the API records domains as awaiting manual certificates.
 
 ### Firewall
 
@@ -140,12 +188,6 @@ sudo ufw status verbose
 
 Only SSH, 80 and 443 are opened. MySQL (3306), Redis (6379), API (4000) and web (3000)
 must stay bound to loopback.
-
-### Caddy alternative
-
-Copy `infra/Caddyfile` to `/etc/caddy/Caddyfile`, replace domains and the ACME e-mail,
-then `caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
-Point DNS before reloading.
 
 ## 7. Backups, restore and rollback
 

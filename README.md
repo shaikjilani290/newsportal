@@ -11,7 +11,7 @@ Built as a pnpm monorepo with strict TypeScript:
 | --- | --- | --- |
 | `apps/api` | NestJS 10, TypeORM, MySQL 8 | REST API, tenancy, auth/RBAC, content, media, e-paper, payments, analytics |
 | `apps/web` | Next.js 14 App Router | Public newspaper, tenant admin, super admin, PWA, RSS, metadata |
-| `apps/worker` | Node + MySQL queue | E-paper PDF rendering, image variants, invoices, push, scheduled work |
+| `apps/worker` | Node + MySQL queue | E-paper PDF rendering, image variants, invoices, push, subscription/domain/SSL scheduled jobs |
 | `packages/shared` | TypeScript + zod | Shared schemas, RBAC permissions, constants, types |
 | `tools/storage-gateway` | PHP 8.2+ single-file app | HMAC-signed storage endpoint for shared cPanel hosting |
 | `infra/` | Caddy, systemd, shell | Native (Docker-free) VPS deployment and backups |
@@ -48,10 +48,38 @@ Built as a pnpm monorepo with strict TypeScript:
 
 ### Platform owner (super admin)
 
-- Dark console at `/superadmin` on the platform host.
-- Cross-tenant overview, tenant creation (schema/data provisioning), plan changes,
-  suspend/reactivate, soft delete, impersonation with audit.
-- Plans editor, job queue with retry, audit log viewer, system health panel.
+- Dark console at `/superadmin` on the platform host, fully in English and
+  independent of any tenant's public website language.
+- Live monitoring: total/active/suspended tenants, MRR, ARR, active and expiring
+  subscriptions, domain and SSL status, storage per tenant, hosting usage, failed
+  provisioning jobs and recent payments — all from real system data.
+- 10-step tenant onboarding wizard: business details, owner account, plan, domain,
+  logo/branding, public language, theme, DNS verification, hosting/SSL provisioning
+  and activation.
+- Domain management: multiple custom domains and aliases per tenant, primary domain,
+  globally unique hostnames, automatic `<slug>.<PLATFORM_DOMAIN>` subdomain, ownership
+  verification (DNS TXT + A record instructions), provisioning logs, suspend/reactivate,
+  expiry/renewal and SSL certificate lifecycle.
+- Choice of **Caddy On-Demand TLS** (automatic per-tenant certificates validated through
+  `GET /api/public/domain/ask`; no per-tenant VPS edits, no shell commands from the API)
+  or **manual mode** with Nginx + Certbot.
+- Subscription plans (Starter ₹500/month or ₹6,000/year with standard domain included on
+  annual billing), trials, storage/staff limits, feature flags, extra storage, upgrades/
+  downgrades, domain renewal costs, coupons, invoices/payments, grace periods,
+  suspension/reactivation. Expired tenants are never auto-deleted.
+- Invoices, payments, revenue report, hosting/storage, SSL, users, notifications,
+  plan/coupon management, job queue with retry, audit log and system health panels.
+
+### Multilingual dashboards
+
+- Tenant dashboard defaults to **English** for every new tenant and staff user. A header
+  switcher translates the complete interface to **తెలుగు** through centralized typed
+dictionaries (`apps/web/src/lib/i18n/`), and the choice is saved in user preferences
+  across logout/login without touching published article content.
+- Independent language settings: Super Admin interface (English), tenant dashboard
+  default, staff preference, public website default, reader preference and article
+  content language (`contentLanguage`). A publication can serve Telugu news while its
+  staff works in English.
 
 ### Security and operations
 
@@ -144,8 +172,9 @@ pnpm package:gateway # dist/storage-gateway.zip for cPanel
 - The request Host header (with `x-forwarded-host` when behind a proxy) selects the
   tenant. `www.`, ports and trailing dots are normalised away.
 - `PLATFORM_HOST` (and `PLATFORM_DOMAIN`) identify the platform console; every other
-  host is matched against `tenants.primary_domain`, `<slug>.<PLATFORM_DOMAIN>`, or a
-  verified custom domain in `tenant_domains`.
+  host is matched against `<slug>.<PLATFORM_DOMAIN>` and the `tenant_domains` table
+  (primary domains, custom domains and aliases). Domain rows must be verified/provisioned
+  and not suspended or expired, and the tenant must be active or on trial.
 - The Next.js same-origin `/api` proxy preserves the browser Host header so tenant
   resolution and cookies work identically in local development and production.
 - API-to-API trusted calls use the internal token; untrusted callers cannot switch
@@ -170,13 +199,14 @@ URL and writable storage root, then point `STORAGE_DRIVER=gateway`, `GATEWAY_URL
 Docker is not used. See `RUNBOOK.md` for the full procedure and `infra/README.md` for
 host layout. In short:
 
-1. Ubuntu VPS with Node.js 22, pnpm, MySQL 8, Nginx + Certbot (or Caddy) and PHP-FPM
-   (only when hosting the gateway on the VPS).
+1. Ubuntu VPS with Node.js 22, pnpm, MySQL 8, Caddy (recommended, On-Demand TLS) or
+   Nginx + Certbot, and PHP-FPM (only when hosting the gateway on the VPS).
 2. Build with `pnpm build`; run API, web and worker under systemd units from
    `infra/systemd/` (`Restart=always`, enabled on boot via `news-portal.target`).
-3. Nginx (or Caddy) terminates TLS and proxies tenant/platform hosts to Next.js
-   (:3000), which in turn proxies `/api` to NestJS (:4000). Media is served by the
-   configured storage driver.
+3. Caddy terminates TLS with a catch-all on-demand site and proxies every tenant /
+   platform host to Next.js (:3000), which in turn proxies `/api` to NestJS (:4000).
+   Certificates are issued only after the API's `domain/ask` authorization endpoint
+   approves the hostname. Media is served by the configured storage driver.
 4. `infra/backup.sh`, `infra/restore.sh`, `infra/rollback.sh` and `infra/firewall.sh`
    handle MySQL dumps/uploads, rollback and the host firewall. `.env.production.example`
    is the production environment template.
@@ -186,11 +216,16 @@ host layout. In short:
 Selected captures from the seeded demo publication, generated by
 `pnpm --filter @news/web screenshots`:
 
-| Reader | Newsroom | Platform |
+| Reader | Newsroom (English) | Platform (English) |
 | --- | --- | --- |
 | ![Home](docs/screenshots/home-desktop.png) | ![Dashboard](docs/screenshots/admin-dashboard.png) | ![Overview](docs/screenshots/superadmin-overview.png) |
-| ![Article](docs/screenshots/article.png) | ![Analytics](docs/screenshots/admin-analytics.png) | ![Tenants](docs/screenshots/superadmin-tenants.png) |
-| ![E-paper](docs/screenshots/epaper.png) | ![E-paper manager](docs/screenshots/admin-epaper.png) | ![Mobile home](docs/screenshots/home-mobile.png) |
+| ![Article](docs/screenshots/article.png) | ![Analytics](docs/screenshots/admin-analytics.png) | ![Onboarding](docs/screenshots/superadmin-onboarding.png) |
+| ![E-paper](docs/screenshots/epaper.png) | ![Telugu dashboard](docs/screenshots/admin-dashboard-telugu.png) | ![Domains](docs/screenshots/superadmin-domains.png) |
+| ![Mobile home](docs/screenshots/home-mobile.png) | ![E-paper manager](docs/screenshots/admin-epaper.png) | ![Subscriptions](docs/screenshots/superadmin-subscriptions.png) |
+
+Additional captures: `admin-settings-domains.png`, `admin-analytics-telugu.png`,
+`superadmin-{ssl,plans,invoices,payments,revenue,hosting,users,notifications,settings,jobs,audit,tenants,analytics,system}.png`.
+Regenerate all with `pnpm --filter @news/web screenshots` while the dev stack is running.
 
 ## Documentation
 

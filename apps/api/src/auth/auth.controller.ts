@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Patch, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { loginSchema, otpRequestSchema, otpVerifySchema, registerReaderSchema, safeRedirectPath } from '@news/shared';
 import { AuthService } from './auth.service';
@@ -100,6 +100,12 @@ export class AuthController {
   async me(@CurrentUser() user: AuthUser | null) {
     if (!user) throw new UnauthorizedException('Authentication required');
     return { user: await this.auth.me(user.id) };
+  }
+
+  @Patch('preferences')
+  async preferences(@CurrentUser() user: AuthUser | null, @Body() body: unknown) {
+    if (!user) throw new UnauthorizedException('Authentication required');
+    return { user: await this.auth.updatePreferences(user.id, body) };
   }
 
   @Public()

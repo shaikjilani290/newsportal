@@ -1,19 +1,34 @@
-# Production reverse proxy for the Telugu news platform.
-# Replace news.example.com and the tenant hostname list with real domains.
-# Caddy obtains and renews certificates automatically over HTTP-01, so every
-# hostname must resolve to this server before you reload Caddy.
+# Production reverse proxy for the Spot News multi-tenant platform.
 #
-# Install: see infra/README.md. Validate with: caddy validate --config Caddyfile
+# Caddy is the recommended proxy for automated per-tenant domains:
+#   * one catch-all `https://` block serves EVERY tenant domain, alias and
+#     platform subdomain without editing this file or reloading Caddy;
+#   * On-Demand TLS asks the API before issuing a certificate:
+#       GET http://127.0.0.1:4000/api/public/domain/ask?domain=<host>
+#     The API answers 200 only for verified, non-suspended, non-expired domains
+#     of active tenants and 403 for everything else, so unknown hostnames never
+#     consume ACME rate limits. No shell command runs from the public API.
+#
+# Ports 80 and 443: Caddy must be the only listener. If this VPS already runs
+# Nginx/Apache on 80/443, either move those vhosts into this Caddyfile (each as
+# its own site block) and disable the old proxy, or keep Nginx and use
+# PROVISIONING_MODE=manual with Certbot (see infra/nginx/ and infra/README.md).
+#
+# Install: official Caddy apt repository (see infra/README.md).
+# Validate: caddy validate --config /etc/caddy/Caddyfile
+# Reload:   sudo systemctl reload caddy
 
 {
 	email ops@example.com
-	# Uncomment after configuring the server-wide rate limits:
-	# servers {
-	# 	trusted_proxies static private_ranges
-	# }
+	# Per-hostname certificate authorization + issuance throttling.
+	on_demand_tls {
+		ask http://127.0.0.1:4000/api/public/domain/ask
+		interval 2m
+		burst 5
+	}
 }
 
-# Platform console + onboarding.
+# Platform console, onboarding and platform APIs. Replace with the real host.
 platform.example.com {
 	encode zstd gzip
 	header {
@@ -22,9 +37,6 @@ platform.example.com {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
-	# Legacy media links (<origin>/media/<key>) are rewritten to the canonical
-	# /api/media/<key> route before proxying so old URLs and cached pages keep
-	# working. MediaController in the API serves both.
 	@legacy_media path /media/*
 	rewrite @legacy_media /api{uri}
 	@backend path /api/* /media/* /health
@@ -44,9 +56,14 @@ platform.example.com {
 	}
 }
 
-# Demo publication. Copy this block for each tenant and add the hostname here;
-# the tenant is resolved from the Host header, so no app restart is needed.
-demo.example.com {
+# Every tenant publication: custom domains, aliases, www hosts and
+# <slug>.<PLATFORM_DOMAIN> platform subdomains. Do not add per-tenant blocks.
+# Certificates are obtained on the first HTTPS request after the domain is
+# verified in the Super Admin console; renewal is automatic.
+https:// {
+	tls {
+		on_demand
+	}
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -54,9 +71,6 @@ demo.example.com {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
-	# Legacy media links (<origin>/media/<key>) are rewritten to the canonical
-	# /api/media/<key> route before proxying so old URLs and cached pages keep
-	# working. MediaController in the API serves both.
 	@legacy_media path /media/*
 	rewrite @legacy_media /api{uri}
 	@backend path /api/* /media/* /health
@@ -79,6 +93,11 @@ demo.example.com {
 # Optional cPanel storage gateway on a separate hostname:
 # media.example.com {
 # 	root * /var/www/storage-gateway
-# 	php_fastcgi unix//run/php/php8.2-fpm.sock
+# 	php_fastcgi unix//run/php/php8.3-fpm.sock
 # 	file_server
 # }
+#
+# Existing applications on this VPS: add one site block per hostname
+# (for example `shop.example.com { reverse_proxy 127.0.0.1:8081 }`) above or
+# below the catch-all. Caddy routes exact host matches first, so the catch-all
+# only handles tenant publication hosts.

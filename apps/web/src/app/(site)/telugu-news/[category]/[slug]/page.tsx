@@ -9,13 +9,22 @@ import { Comments } from '@/components/comments';
 import { ArticleView } from '@/components/article-view';
 import { ViewTracker } from '@/components/view-tracker';
 import { NewsletterBox } from '@/components/newsletter';
-import { articleHref, dateLabel, compactNumber } from '@/lib/format';
+import { ArticleMobileTools } from '@/components/article-mobile-tools';
+import { articleHref, dateLabel, compactNumber, stripHtml } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 interface Props { params: { category: string; slug: string } }
 function articleId(slug: string): string | null {
   const match = slug.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   return match ? match[1] : null;
+}
+function widthOf(key: string): number {
+  const match = key.match(/(\d+)/);
+  return match ? Number(match[1]) : 0;
+}
+function widthEntries(variants?: Record<string, string>): string | undefined {
+  const entries = Object.entries(variants ?? {}).filter(([key, value]) => Boolean(value) && widthOf(key) > 0).sort(([a], [b]) => widthOf(a) - widthOf(b));
+  return entries.length ? entries.map(([key, value]) => value + ' ' + widthOf(key) + 'w').join(', ') : undefined;
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = articleId(params.slug);
@@ -33,6 +42,9 @@ export default async function ArticlePage({ params }: Props) {
   if (!id) notFound();
   const article = await serverApi<ArticleDetail>('/public/articles/' + id);
   if (!article) notFound();
+  const mobileImage = article.mobileImage ?? null;
+  const heroImage = mobileImage ?? article.image;
+  const toolsSummary = stripHtml(article.shortSummaryTe || article.summaryTe || article.bodyTe).slice(0, 600);
     return (
     <article className="container-shell py-6 md:py-9">
       <ViewTracker articleId={article.id} />
@@ -55,9 +67,19 @@ export default async function ArticlePage({ params }: Props) {
               <span>{compactNumber(article.views)} పాఠకులు</span>
             </div>
           </header>
-          {article.image ? (
+          <ArticleMobileTools
+            id={article.id} articleSlug={article.slug} titleTe={article.titleTe} titleEn={article.titleEn}
+            url={article.canonical} summary={toolsSummary} categorySlug={article.category?.slug ?? null}
+            publishedAt={article.publishedAt} imageUrl={mobileImage?.url ?? article.image?.url ?? article.imageUrl}
+          />
+          {heroImage ? (
             <figure className="mt-5">
-              <img src={article.image.url} alt={article.image.alt ?? article.titleTe} className="w-full rounded-lg object-cover" fetchPriority="high" />
+              <picture>
+                {mobileImage?.url && mobileImage.variants && Object.keys(mobileImage.variants).length ? (
+                  <source media="(max-width: 767px)" srcSet={Object.entries(mobileImage.variants).sort(([a], [b]) => widthOf(a) - widthOf(b)).map(([key, value]) => value + ' ' + widthOf(key) + 'w').join(', ')} sizes="100vw" />
+                ) : mobileImage?.url ? <source media="(max-width: 767px)" srcSet={mobileImage.url} /> : null}
+                <img src={heroImage.url} srcSet={widthEntries(heroImage.variants)} sizes="(max-width: 767px) 100vw, 900px" alt={heroImage.alt ?? article.titleTe} className="w-full rounded-lg object-cover" fetchPriority="high" />
+              </picture>
               {(article.imageCaption || article.imageCredit) ? <figcaption className="mt-1.5 text-[11px] text-muted">{article.imageCaption}{article.imageCredit ? ' · ఫొటో: ' + article.imageCredit : ''}</figcaption> : null}
             </figure>
           ) : null}

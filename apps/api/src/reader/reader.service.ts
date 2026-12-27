@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { readerPreferencesSchema } from '@news/shared';
 import { Bookmark, ReadingHistory, ReaderSubscription, User, Article, Comment } from '../database/entities';
 import { TenantContextService } from '../common/context/tenant-context';
 
@@ -8,6 +9,7 @@ import { TenantContextService } from '../common/context/tenant-context';
 export class ReaderService {
   constructor(
     private readonly context: TenantContextService,
+    private readonly dataSource: DataSource,
     @InjectRepository(Bookmark) private readonly bookmarks: Repository<Bookmark>,
     @InjectRepository(ReadingHistory) private readonly history: Repository<ReadingHistory>,
     @InjectRepository(ReaderSubscription) private readonly subscriptions: Repository<ReaderSubscription>,
@@ -28,13 +30,33 @@ export class ReaderService {
     return { bookmarked: true };
   }
 
+  private async summaryMap(ids: string[]): Promise<Map<string, Record<string, unknown>>> {
+    if (!ids.length) return new Map();
+    const rows = await this.dataSource.query(
+      'SELECT a.id, a.title_te, a.title_en, a.slug, a.summary_te, a.summary_en, a.published_at, a.updated_at, a.is_breaking, a.is_premium, a.views, a.reading_minutes, c.slug AS category_slug, c.name_te AS category_name_te, c.name_en AS category_name_en, c.color AS category_color ' +
+      'FROM articles a LEFT JOIN categories c ON c.id = a.category_id AND c.tenant_id = a.tenant_id ' +
+      "WHERE a.tenant_id = ? AND a.status = 'published' AND a.id IN (" + ids.map(() => '?').join(',') + ')',
+      [this.tenantId, ...ids],
+    ) as Array<Record<string, unknown>>;
+    return new Map(rows.map((row) => [String(row.id), {
+      id: row.id, titleTe: row.title_te, titleEn: row.title_en, slug: row.slug,
+      summaryTe: row.summary_te, summaryEn: row.summary_en, imageUrl: null, image: null,
+      category: row.category_slug ? { slug: row.category_slug, nameTe: row.category_name_te, nameEn: row.category_name_en, color: row.category_color } : null,
+      district: null, publishedAt: row.published_at, updatedAt: row.updated_at,
+      isBreaking: Boolean(row.is_breaking), isPremium: Boolean(row.is_premium),
+      views: Number(row.views ?? 0), readingMinutes: Number(row.reading_minutes ?? 1),
+      url: '/telugu-news/' + String(row.category_slug ?? 'news') + '/' + String(row.slug) + '-' + String(row.id),
+    }]));
+  }
+
   async listBookmarks() {
     const rows = await this.bookmarks.find({ where: { tenantId: this.tenantId, userId: this.userId }, order: { createdAt: 'DESC' }, take: 200 });
     if (!rows.length) return [];
-    const ids = rows.map((r) => r.articleId);
-    const articles = await this.articles.createQueryBuilder('a').where('a.tenant_id = :tenantId AND a.id IN (:...ids)', { tenantId: this.tenantId, ids }).andWhere('a.status = :status', { status: 'published' }).getMany();
-    const map = new Map(articles.map((a) => [a.id, a]));
-    return rows.map((r) => { const a = map.get(r.articleId); return a ? { id: a.id, titleTe: a.titleTe, slug: a.slug, summaryTe: a.summaryTe, publishedAt: a.publishedAt, savedAt: r.createdAt } : null; }).filter(Boolean);
+    const map = await this.summaryMap([...new Set(rows.map((r) => r.articleId))]);
+    return rows.map((r) => {
+      const article = map.get(r.articleId);
+      return article ? { id: r.articleId, articleId: r.articleId, savedAt: r.createdAt, article } : null;
+    }).filter(Boolean);
   }
 
   async recordHistory(articleId: string, progress: number) {
@@ -49,9 +71,11 @@ export class ReaderService {
   async listHistory() {
     const rows = await this.history.find({ where: { tenantId: this.tenantId, userId: this.userId }, order: { readAt: 'DESC' }, take: 100 });
     if (!rows.length) return [];
-    const articles = await this.articles.find({ where: { tenantId: this.tenantId, id: In(rows.map((r) => r.articleId)) } });
-    const byId = new Map(articles.map((a) => [a.id, a]));
-    return rows.map((r) => { const a = byId.get(r.articleId); return a ? { id: a.id, titleTe: a.titleTe, slug: a.slug, readAt: r.readAt, progress: r.progress } : null; }).filter(Boolean);
+    const map = await this.summaryMap([...new Set(rows.map((r) => r.articleId))]);
+    return rows.map((r) => {
+      const article = map.get(r.articleId);
+      return article ? { id: r.articleId, articleId: r.articleId, article, progress: r.progress, readAt: r.readAt, viewedAt: r.readAt } : null;
+    }).filter(Boolean);
   }
 
   async clearHistory() {
@@ -66,12 +90,14 @@ export class ReaderService {
   }
 
   async updatePreferences(input: Record<string, unknown>) {
-    const allowed = ['language', 'districts', 'categories', 'breakingAlerts', 'dailyDigest', 'epaperAlerts'];
+    const parsed = readerPreferencesSchema.safeParse(input ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((issue) => issue.message));
     const next: Record<string, unknown> = {};
-    for (const key of allowed) if (key in input) next[key] = input[key];
+    for (const [key, value] of Object.entries(parsed.data)) if (value !== undefined) next[key] = value;
     const user = await this.users.findOne({ where: { id: this.userId } });
     if (!user) throw new NotFoundException('Profile not found');
-    user.preferences = { ...(user.preferences ?? {}), ...next };
+    const previous = (user.preferences ?? {}) as Record<string, unknown>;
+    user.preferences = { ...previous, ...next, ...(next.mobile && typeof previous.mobile === 'object' ? { mobile: { ...(previous.mobile as Record<string, unknown>), ...(next.mobile as Record<string, unknown>) } } : {}) };
     await this.users.save(user);
     return { preferences: user.preferences };
   }

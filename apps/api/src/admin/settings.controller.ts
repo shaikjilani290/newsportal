@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { TenantOptional } from '../common/decorators/platform.decorator';
@@ -26,7 +26,7 @@ export class SettingsController {
 
   @Post('domains')
   @RequirePermissions('domain.manage')
-  add(@Body() body: { domain?: string }) { return this.service.addDomain(body.domain ?? ''); }
+  add(@Body() body: { domain?: string; alias?: boolean }) { return this.service.addDomain(body.domain ?? '', Boolean(body.alias)); }
 
   @Post('domains/:id/verify')
   @RequirePermissions('domain.manage')
@@ -52,5 +52,11 @@ export class DomainAskController {
   @Get('ask')
   @Public()
   @TenantOptional()
-  ask(@Query('domain') domain = '') { return this.service.domainAsk(domain); }
+  async ask(@Query('domain') domain = '') {
+    const result = await this.service.domainAsk(domain);
+    // Caddy On-Demand TLS treats any non-2xx response as a refusal. Unknown,
+    // unverified, suspended and expired domains must not receive a certificate.
+    if (!result.ok) throw new ForbiddenException(result.reason ?? 'Domain is not authorized');
+    return result;
+  }
 }

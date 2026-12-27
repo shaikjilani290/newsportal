@@ -198,3 +198,51 @@ between duplicate page/menu/ad handlers without breaking existing admin links.
 per-IP sensitive bucket; the web server should not proxy user attempts through a shared
 identity, and the 12-per-minute sensitive limit applies to login, OTP, reader, tips and
 comments.
+
+## ADR-016 — Caddy On-Demand TLS with an authorization endpoint
+
+**Decision:** Caddy issues certificates on demand for any custom domain, and asks the
+API `GET /api/public/domain/ask?domain=<host>` before requesting a certificate. The
+endpoint returns 200 only for a verified, active, non-suspended, non-expired domain of
+an active or trial tenant, and 403 otherwise. `PROVISIONING_MODE` selects
+`caddy_ondemand` or `manual`. In non-production a missing certificate is simulated;
+in production the domain stays `provisioning` until the first HTTPS handshake.
+
+**Why:** Tenants can add or remove domains without editing the VPS, and Caddy never
+obtains certificates for unknown or suspended hosts. The API stays free of root and
+shell access.
+
+**Trade-off:** The ask endpoint must be publicly reachable by Caddy, and ACME rate
+limits still apply. Operators need `sudo caddy validate` and one real issuance check on
+the VPS; local tests cover the ask logic but not a real ACME challenge.
+
+## ADR-017 — Subscription money in paise and data never auto-deleted
+
+**Decision:** All subscription, plan, invoice and payment amounts are stored as integer
+paise (₹500 = 50000, ₹6,000 = 600000). The Starter plan includes a custom domain only
+on annual billing. Expiry moves a subscription to grace or suspended and can suspend
+the tenant, but no process deletes tenant data automatically.
+
+**Why:** Integer paise avoids rounding drift, and keeping data after suspension lets a
+tenant reactivate without data loss.
+
+**Trade-off:** Every display and PDF path formats paise explicitly. Operators must
+retain suspended tenants' storage and backups indefinitely unless a manual, audited
+deletion is requested.
+
+## ADR-018 — Independent interface languages with centralized dictionaries
+
+**Decision:** Super Admin is always English. The tenant dashboard defaults to English
+and offers an English/తెలుగు switcher backed by typed dictionaries in
+`apps/web/src/lib/i18n/{en,te,index}.ts`; the choice is saved on the user record and
+persists across logout/login. Public site default, reader preference and article
+content language are separate settings. Switching the dashboard language never edits
+published articles.
+
+**Why:** Staff and readers must be able to choose languages independently, and public
+Telugu content must stay Telugu even when the dashboard is English. A single
+dictionary keeps both languages in sync.
+
+**Trade-off:** Every new UI string needs an entry in both dictionaries; the dictionary
+test fails when keys or placeholders drift. Article content translation stays a manual
+editor action.

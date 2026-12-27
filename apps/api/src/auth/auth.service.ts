@@ -5,7 +5,7 @@ import { MoreThan, Repository } from 'typeorm';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
 import { randomInt, createHash } from 'node:crypto';
-import { passwordSchema, permissionsForRole, safeRedirectPath, type AuthUser, type UserRole } from '@news/shared';
+import { passwordSchema, permissionsForRole, safeRedirectPath, userPreferencesSchema, type AuthUser, type UserRole } from '@news/shared';
 import { AppConfigService } from '../config/app-config.service';
 import { TenantContextService } from '../common/context/tenant-context';
 import { AuditService } from '../common/services/audit.service';
@@ -36,6 +36,7 @@ export class AuthService {
   ) {}
 
   private publicUser(user: User): AuthUser {
+    const preferences = (user.preferences ?? {}) as Record<string, unknown>;
     return {
       id: user.id,
       tenantId: user.tenantId,
@@ -45,7 +46,38 @@ export class AuthService {
       avatarUrl: user.avatarKey,
       permissions: permissionsForRole(user.role as UserRole),
       twoFactorEnabled: user.twoFactorEnabled,
+      language: this.interfaceLanguage(user, preferences),
+      preferences,
     };
+  }
+
+  /**
+   * Super Admin always gets English. Staff default to English. Readers default
+   * to Telugu. All choices are stored per user and survive logout/login.
+   */
+  private interfaceLanguage(user: User, preferences: Record<string, unknown>): string {
+    if (user.role === 'super_admin') return 'en';
+    if (user.role === 'reader') return preferences.readerLanguage === 'en' ? 'en' : 'te';
+    return preferences.dashboardLanguage === 'te' ? 'te' : 'en';
+  }
+
+  async updatePreferences(userId: string, input: unknown): Promise<AuthUser> {
+    const data = userPreferencesSchema.parse(input);
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Account not found');
+    const preferences = { ...((user.preferences ?? {}) as Record<string, unknown>) };
+    if (user.role === 'super_admin') {
+      preferences.dashboardLanguage = 'en';
+    } else if (user.role === 'reader') {
+      if (data.readerLanguage) preferences.readerLanguage = data.readerLanguage;
+    } else if (data.dashboardLanguage) {
+      preferences.dashboardLanguage = data.dashboardLanguage;
+    }
+    if (data.theme) preferences.theme = data.theme;
+    user.preferences = preferences;
+    await this.users.save(user);
+    await this.audit.record('auth.preferences.update', 'user', user.id, { keys: Object.keys(data) });
+    return this.publicUser(user);
   }
 
   private async issue(user: User, ip?: string, userAgent?: string): Promise<TokenPair> {

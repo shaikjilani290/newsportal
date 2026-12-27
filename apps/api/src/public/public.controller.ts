@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, Get, Ip, Param, Post, Query, Req } from '@nestjs/common';
-import type { Request } from 'express';
+import { BadRequestException, Body, Controller, Get, Ip, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { commentSchema, newsletterSchema, tipSchema } from '@news/shared';
 import { Public } from '../common/decorators/public.decorator';
 import { TenantOptional } from '../common/decorators/platform.decorator';
@@ -71,6 +71,44 @@ export class PublicController {
 
   @Get('domains')
   domains() { return this.service.domainsList(); }
+
+  @Get('mobile-feed')
+  mobileFeed(@Query() query: Record<string, string | undefined>) {
+    const modeParam = (query.mode ?? 'for-you').toLowerCase().replace(/_/g, '-');
+    const mode = ['for-you', 'latest', 'trending', 'breaking'].includes(modeParam)
+      ? (modeParam as 'for-you' | 'latest' | 'trending' | 'breaking')
+      : 'for-you';
+    return this.service.mobileFeed({
+      page: Math.max(1, Number(query.page) || 1),
+      pageSize: Math.min(20, Math.max(1, Number(query.pageSize ?? query.limit) || 10)),
+      category: query.category?.trim() || undefined,
+      categories: (query.categories ?? '').split(',').map((c) => c.trim()).filter(Boolean),
+      district: query.district?.trim() || undefined,
+      state: query.state?.trim() || undefined,
+      q: query.q?.trim() || undefined,
+      mode,
+    });
+  }
+
+  @Get('spot-news')
+  spotNews() { return this.service.spotNews(); }
+
+  @Get('pwa-icon/:size')
+  async pwaIcon(
+    @Param('size') sizeParam: string,
+    @Query('maskable') maskable: string | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
+    const allowed = [64, 120, 152, 167, 180, 192, 256, 384, 512];
+    const requested = Number(sizeParam);
+    const size = allowed.includes(requested) ? requested : 192;
+    const body = await this.service.pwaIcon(size, maskable === '1');
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(body.length));
+    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(body);
+  }
 
   @Get('articles/:id')
   article(@Param('id') id: string) { return this.service.articleDetail(id); }

@@ -1,0 +1,245 @@
+{
+  "generated": "2026-12-26T17:19:05.197Z",
+  "checks": [
+    {
+      "name": "m01-home-swipe-te-light",
+      "url": "/",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m02-home-swipe-en-dark",
+      "url": "/",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m03-home-list-te-light",
+      "url": "/",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m04-discover-categories-te",
+      "url": "/categories",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m05-category-politics-te",
+      "url": "/category/politics",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m06-local-te-light",
+      "url": "/local",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m07-bookmarks-te-light",
+      "url": "/bookmarks",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m08-profile-te-light",
+      "url": "/profile",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m09-profile-en-dark",
+      "url": "/profile",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m10-article-te-light",
+      "url": "http://demo.localtest.me:3000/telugu-news/politics/digital-services-expand-in-local-languages-1005-ecd6b799-c7de-47b9-958b-9b5ab3a2a4f0",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m11-article-en-dark",
+      "url": "http://demo.localtest.me:3000/telugu-news/politics/digital-services-expand-in-local-languages-1005-ecd6b799-c7de-47b9-958b-9b5ab3a2a4f0",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m12-breaking-te",
+      "url": "/",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m13-pwa-install-te",
+      "url": "/profile",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "m14-spot-news-te",
+      "url": "/spot-news",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d01-home",
+      "url": "/",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d02-category-politics",
+      "url": "/category/politics",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d03-article",
+      "url": "http://demo.localtest.me:3000/telugu-news/politics/digital-services-expand-in-local-languages-1005-ecd6b799-c7de-47b9-958b-9b5ab3a2a4f0",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d04-local",
+      "url": "/local",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d05-epaper",
+      "url": "/epaper",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "d06-search",
+      "url": "/search?q=news",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "a01-dashboard",
+      "url": "/admin",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "a02-editor-new",
+      "url": "/admin/articles/new",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "a03-editor-mobile-preview",
+      "url": "/admin/articles/new",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "name": "a04-settings-branding",
+      "url": "/admin/settings",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "brokenImages": [],
+      "pageErrors": []
+    }
+  ]
+}

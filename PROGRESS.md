@@ -4,7 +4,7 @@ Living status for the Telugu/English multi-tenant news portal. Read this first
 when resuming work: every phase lists what is done, what is partial and the exact
 next command to run.
 
-Last updated: 2026-12-26 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
+Last updated: 2026-12-27 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
 
 ## How to resume
 
@@ -30,6 +30,8 @@ Last updated: 2026-12-26 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
 | 10 | Storage gateway (cPanel PHP) + drivers | done |
 | 11 | Deployment, backups, ops docs | done (operator deploy pending) |
 | 12 | Automated test suite (unit/integration/E2E/load) | done |
+| 13 | SaaS lifecycle, domains/SSL automation, 10-step onboarding, monitoring | done |
+| 14 | Independent languages (English Super Admin, English-default/Telugu dashboard) | done |
 
 ## Completed work (detail)
 
@@ -71,6 +73,29 @@ Last updated: 2026-12-26 (local build, Windows, MySQL 8.4 on 127.0.0.1:3310).
   upload/delete/exists/list/usage/copy/move, signed download tokens, nonce replay
   cache, traversal protection, public `/media` serve with private key blocking.
   22 self-checks in `tools/storage-gateway/tests/gateway.test.php` pass on PHP 8.3.
+
+## SaaS, domains/SSL and multilingual dashboards (2026-12-27)
+
+- [x] Multiple domains/aliases per tenant with primary selection, global uniqueness,
+  platform subdomain, ownership verification, DNS instructions, auto SSL state,
+  host resolution, suspend/reactivate, expiry tracking and provisioning logs.
+- [x] Caddy On-Demand TLS authorization endpoint `GET /api/public/domain/ask` (200 only
+  for verified, active, non-suspended, non-expired domains of active/trial tenants),
+  `PROVISIONING_MODE=caddy_ondemand|manual`, retries, audit logs, rollback.
+- [x] Super Admin console fully English and independent of tenant language.
+- [x] Tenant dashboard defaults to English with an English/తెలుగు switcher driven by
+  centralized dictionaries; preference persists across logout/login; articles are
+  never changed by a UI language switch.
+- [x] Independent languages: Super Admin (fixed English), staff dashboard preference,
+  public site default, reader preference and article content language.
+- [x] Subscription lifecycle: Starter plan (₹500/month, ₹6,000/year, domain on annual
+  billing), trial, limits, features, extra storage, upgrades/downgrades, coupons,
+  invoices/payments, expiry/grace, suspend/reactivate; tenant data is never deleted.
+- [x] 10-step onboarding wizard and live monitoring metrics in Super Admin.
+- [x] Tests: `saas-provisioning.spec.ts` (9 tests), `dictionary.test.ts`, rewritten
+  admin E2E, full E2E 24/24, screenshots regenerated (37).
+- [x] Caddyfile, RUNBOOK, README, infra README and env examples updated for Caddy
+  on-demand TLS and the new variables.
 
 ## Remaining work (in order)
 
@@ -130,12 +155,14 @@ per-area verdicts and the operator checks still pending on Ubuntu.
   rate-limit/route/scheduled-publish tests, browser console-boundary E2E.
 - [x] Full gates re-run and screenshots refreshed from the production build.
 
-## Verification (2026-12-26)
+## Verification (2026-12-27)
 
-`pnpm typecheck`, `pnpm lint`, `pnpm test` (API 31, web 7, worker 3), `pnpm build`,
-`pnpm gateway:test` (22), `pnpm e2e` (17), `pnpm lighthouse` (3/3) and `pnpm loadtest`
-(528/528 OK) all pass. Details: `TEST_REPORT.md` and `RELEASE_READINESS.md`. Screenshots
-are in `docs/screenshots/`.
+Final state after the SaaS/multilingual work: `pnpm typecheck` passes, API tests
+7 suites / 54 tests pass (including `saas-provisioning.spec.ts` 9/9 re-run after the
+user-list fix), web unit tests 4 files / 18 tests, worker 3/3, `pnpm gateway:test`
+22 checks, web production build passes, Playwright E2E 24/24 (desktop + mobile), and
+37 screenshots regenerated from the production build. Evidence: `TEST_REPORT.md` and
+`docs/screenshots/`.
 
 ## Known local environment
 

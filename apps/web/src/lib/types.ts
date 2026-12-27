@@ -3,11 +3,13 @@ export interface District { id: string; slug: string; name: string; state: strin
 export interface MediaView { id: string; url: string; variants: Record<string, string>; width: number; height: number; alt: string | null; caption: string | null; credit: string | null; focalX: number; focalY: number; }
 export interface ArticleSummary {
   id: string; titleTe: string; titleEn: string | null; slug: string; summaryTe: string | null; summaryEn: string | null;
-  imageUrl: string | null; image: MediaView | null; category: { slug: string; nameTe: string; nameEn: string; color: string } | null;
-  district: { slug: string; name: string } | null; publishedAt: string; updatedAt: string; isBreaking: boolean;
+  shortSummaryTe?: string | null; imageUrl: string | null; image: MediaView | null;
+  mobileImageUrl?: string | null; mobileImage?: MediaView | null;
+  category: { slug: string; nameTe: string; nameEn: string; color: string } | null;
+  district: { slug: string; name: string; state?: string | null } | null; publishedAt: string; updatedAt: string; isBreaking: boolean;
   isPremium: boolean; views: number; readingMinutes: number; url: string; imageCaption?: string | null;
 }
-export interface ArticleDetail extends Omit<ArticleSummary, 'imageUrl'> {
+export interface ArticleDetail extends ArticleSummary {
   bodyTe: string; bodyEn: string | null; imageCaption: string | null; imageCredit: string | null;
   author: { id: string; name: string; avatarUrl: string | null } | null; tags: Array<{ slug: string; name: string }>;
   allowComments: boolean; related: ArticleSummary[]; readNext: ArticleSummary[]; comments: CommentView[];
@@ -20,7 +22,14 @@ export interface TenantPublicConfig {
   menus: Array<{ id: string; name: string; location: string; items: MenuItem[] }>;
   categories: Category[]; districts: District[]; locale: string;
 }
-export interface Branding { logoText?: string; theme?: string; primaryColor?: string; accentColor?: string; taglineTe?: string; taglineEn?: string; faviconKey?: string | null; ogImageKey?: string | null; }
+export interface Branding { logoText?: string; logoKey?: string | null; theme?: string; primaryColor?: string; accentColor?: string; taglineTe?: string; taglineEn?: string; faviconKey?: string | null; ogImageKey?: string | null; pwaIconKey?: string | null; pwaShortName?: string | null; }
+export interface MobileFeedResponse extends Paginated<ArticleSummary> { mode: string; }
+export interface SpotNewsItem {
+  id: string; headlineTe: string; summaryTe: string; imageUrl: string | null; image: MediaView | null;
+  category: { slug: string; nameTe: string; nameEn: string; color: string } | null;
+  district: { slug: string; name: string; state: string } | null;
+  isBreaking: boolean; publishedAt: string; videoUrl: string | null; credit: string | null;
+}
 export interface SiteSettings {
   siteNameTe?: string; siteNameEn?: string; language?: string; theme?: string; primaryColor?: string; accentColor?: string;
   timezone?: string; commentsEnabled?: boolean; breakingExpiryHours?: number; epaperFreeDays?: number; aboutTe?: string;
@@ -42,4 +51,4 @@ export interface HomePayload {
   epaper: { id: string; editionName: string; publishDate: string; status: string } | null;
   menu: { id: string; items: MenuItem[] } | null;
 }
-export interface AuthUser { id: string; name: string; email: string; role: string; tenantId: string | null; twoFactorEnabled: boolean; permissions?: string[]; }
+export interface AuthUser { id: string; name: string; email: string; role: string; tenantId: string | null; twoFactorEnabled: boolean; permissions?: string[]; language?: string; preferences?: { dashboardLanguage?: string; [key: string]: unknown }; }

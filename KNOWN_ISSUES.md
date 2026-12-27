@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Last verified: 2026-12-26.
+Last verified: 2026-12-27.
 
 The local build is green. The items below are either environment limitations of this
 machine or work that is intentionally left for production onboarding. Nothing here
@@ -52,13 +52,31 @@ blocks the checked-in local flows.
 7. **The storage gateway is single-node.** It writes to one cPanel account's disk. There
    is no cross-node replication; backups are the operator's responsibility.
 
+## SaaS, domains and language limitations
+
+1. **On-Demand TLS needs a public ask endpoint.** Caddy asks
+   `/api/public/domain/ask` before issuing a certificate. In local development a missing
+   certificate is simulated and `PROVISIONING_MODE=manual` is the fallback. Real ACME
+   issuance and renewal were not exercised on this machine; validate Caddy and issue one
+   test certificate on the VPS.
+2. **Domain ownership is verified by DNS TXT or CNAME instructions.** Automatic DNS
+   provider APIs are not integrated, so the tenant or operator must add the records.
+3. **Suspended or expired tenants keep their data.** No job deletes a tenant, domain,
+   media or article automatically. Cleanup is a manual, audited operator action.
+4. **Trial length, limits, features, coupons and prices are configuration, not billing
+   logic.** Payments and invoices follow the same Razorpay mock/live path as reader
+   subscriptions; live capture still needs real keys (item 4 above).
+5. **Dashboard translations cover the admin and Super Admin screens.** Article bodies,
+   user-uploaded images and third-party content are not translated automatically.
+
 ## Host verification pending (Ubuntu)
 
 These are deployment assets written and reviewed on Windows but not executed on the
 target host. They are not code defects; each is marked pending in `RELEASE_READINESS.md`.
 
-- Nginx syntax/TLS and Certbot issuance require real hostnames and DNS (`sudo nginx -t`,
-  `sudo certbot --nginx`).
+- Caddy syntax (`sudo caddy validate`), On-Demand TLS issuance/renewal and DNS A/AAAA
+  records require real hostnames and a public ask endpoint (Nginx+Certbot remains the
+  documented alternative).
 - systemd reboot recovery and `Restart=always` behavior must be observed after one
   reboot on the VPS.
 - `infra/firewall.sh` (UFW) must be applied and inspected on the VPS.

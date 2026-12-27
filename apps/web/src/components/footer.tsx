@@ -5,7 +5,7 @@ import { Logo } from './logo';
 export function Footer({ config }: { config: TenantPublicConfig }) {
   const s = config.tenant.settings;
   return (
-    <footer className="mt-16 border-t-4 border-brand bg-[#17140f] text-[#efe8da]">
+    <footer className="mt-16 hidden border-t-4 border-brand bg-[#17140f] text-[#efe8da] md:block">
       <div className="container-shell grid gap-10 py-12 md:grid-cols-4">
         <div className="md:col-span-2">
           <div className="brightness-150"><Logo branding={config.tenant.branding} settings={s} /></div>

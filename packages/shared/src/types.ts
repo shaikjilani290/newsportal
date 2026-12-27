@@ -36,6 +36,9 @@ export interface AuthUser {
   avatarUrl?: string | null;
   permissions?: string[];
   twoFactorEnabled?: boolean;
+  /** Dashboard or reader interface language for this user. */
+  language?: string;
+  preferences?: Record<string, unknown>;
 }
 
 export interface ArticleSummary {
@@ -66,7 +69,12 @@ export interface TenantDomainView {
   id: string;
   domain: string;
   isPrimary: boolean;
+  kind?: 'platform' | 'custom' | 'alias';
   status: DomainStatus;
+  sslStatus?: string;
+  sslIssuedAt?: string | null;
+  sslExpiresAt?: string | null;
+  expiresAt?: string | null;
   verificationToken: string;
   dnsRecords: Array<{ type: string; name: string; value: string; ttl?: number }>;
   lastCheckedAt: string | null;

@@ -28,7 +28,16 @@ export class Plan {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'varchar', length: 30, unique: true }) code!: string;
   @Column({ type: 'varchar', length: 80 }) name!: string;
+  @Column({ type: 'varchar', length: 500, nullable: true }) description!: string | null;
   @Column({ type: 'int', default: 0 }) priceMonthly!: number;
+  @Column({ type: 'int', default: 0 }) priceYearly!: number;
+  @Column({ type: 'boolean', default: false }) includesDomain!: boolean;
+  @Column({ type: 'json', nullable: true }) features!: string[] | null;
+  @Column({ type: 'int', default: 7 }) graceDays!: number;
+  @Column({ type: 'int', default: 0 }) extraStoragePrice!: number;
+  @Column({ type: 'int', default: 0 }) domainRegistrationPrice!: number;
+  @Column({ type: 'int', default: 0 }) domainRenewalPrice!: number;
+  @Column({ type: 'varchar', length: 3, default: 'INR' }) currency!: string;
   @Column({ type: 'int', default: 1 }) staffSeats!: number;
   @Column({ type: 'int', default: 100 }) articlesPerMonth!: number;
   @Column({ type: 'int', default: 1 }) storageGb!: number;
@@ -51,6 +60,14 @@ export class Tenant {
   @Column({ type: 'varchar', length: 30, default: 'trial' }) status!: string;
   @Column({ type: 'char', length: 36, nullable: true }) planId!: string | null;
   @Column({ type: 'varchar', length: 30, default: 'free' }) planCode!: string;
+  @Column({ type: 'varchar', length: 20, default: 'monthly' }) planInterval!: string;
+  @Column({ type: 'varchar', length: 10, default: 'te' }) publicLanguage!: string;
+  @Column({ type: 'varchar', length: 10, default: 'en' }) dashboardLanguage!: string;
+  @Column({ type: 'varchar', length: 10, default: 'te' }) contentLanguage!: string;
+  @Column({ type: 'int', default: 0 }) extraStorageGb!: number;
+  @Column({ type: 'json', nullable: true }) business!: Record<string, unknown> | null;
+  @Column({ type: 'int', default: 0 }) onboardingStep!: number;
+  @Column({ type: 'boolean', default: false }) onboardingCompleted!: boolean;
   @Column({ type: 'datetime', nullable: true }) trialEndsAt!: Date | null;
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 }) readerSubscriptionPrice!: string;
   @Column({ type: 'json', nullable: true }) settings!: Record<string, unknown>;
@@ -71,12 +88,28 @@ export class TenantDomain {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
   @Column({ type: 'varchar', length: 253, unique: true }) domain!: string;
+  @Column({ type: 'varchar', length: 20, default: 'custom' }) kind!: string;
   @Column({ type: 'boolean', default: false }) isPrimary!: boolean;
   @Column({ type: 'varchar', length: 30, default: 'pending_dns' }) status!: string;
+  @Column({ type: 'varchar', length: 20, default: 'caddy' }) provider!: string;
+  @Column({ type: 'varchar', length: 20, default: 'txt' }) verificationMethod!: string;
+  @Column({ type: 'varchar', length: 30, default: 'none' }) sslStatus!: string;
   @Column({ type: 'varchar', length: 80 }) verificationToken!: string;
   @Column({ type: 'datetime', nullable: true }) lastCheckedAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) dnsLastVerifiedAt!: Date | null;
+  @Column({ type: 'json', nullable: true }) dnsRecords!: unknown[] | null;
   @Column({ type: 'datetime', nullable: true }) sslIssuedAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) sslExpiresAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) sslRenewedAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) expiresAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) renewedAt!: Date | null;
+  @Column({ type: 'boolean', default: true }) autoRenew!: boolean;
+  @Column({ type: 'datetime', nullable: true }) activatedAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) suspendedAt!: Date | null;
+  @Column({ type: 'varchar', length: 500, nullable: true }) suspensionReason!: string | null;
+  @Column({ type: 'int', default: 0 }) provisionAttempts!: number;
   @Column({ type: 'varchar', length: 500, nullable: true }) failureReason!: string | null;
+  @Column({ type: 'text', nullable: true }) lastError!: string | null;
   @CreateDateColumn({ type: 'datetime', precision: 6 }) createdAt!: Date;
   @UpdateDateColumn({ type: 'datetime', precision: 6 }) updatedAt!: Date;
 }
@@ -177,12 +210,14 @@ export class Article extends TenantBaseEntity {
   @Column({ type: 'varchar', length: 180 }) slug!: string;
   @Column({ type: 'text', nullable: true }) summaryTe!: string | null;
   @Column({ type: 'text', nullable: true }) summaryEn!: string | null;
+  @Column({ type: 'varchar', length: 400, nullable: true }) shortSummaryTe!: string | null;
   @Column({ type: 'longtext' }) bodyTe!: string;
   @Column({ type: 'longtext', nullable: true }) bodyEn!: string | null;
   @Column({ type: 'char', length: 36 }) @Index() categoryId!: string;
   @Column({ type: 'char', length: 36, nullable: true }) @Index() districtId!: string | null;
   @Column({ type: 'char', length: 36 }) @Index() authorId!: string;
   @Column({ type: 'char', length: 36, nullable: true }) imageId!: string | null;
+  @Column({ type: 'char', length: 36, nullable: true }) mobileImageId!: string | null;
   @Column({ type: 'varchar', length: 500, nullable: true }) imageCaption!: string | null;
   @Column({ type: 'varchar', length: 200, nullable: true }) imageCredit!: string | null;
   @Column({ type: 'varchar', length: 30, default: 'draft' }) @Index() status!: string;
@@ -201,6 +236,7 @@ export class Article extends TenantBaseEntity {
   @Column({ type: 'char', length: 36, nullable: true }) createdBy!: string | null;
   @Column({ type: 'char', length: 36, nullable: true }) updatedBy!: string | null;
   @Column({ type: 'int', default: 1 }) revision!: number;
+  @Column({ type: 'varchar', length: 10, default: 'te' }) contentLanguage!: string;
 }
 
 @Entity('article_tags')
@@ -387,9 +423,15 @@ export class TenantSubscription {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
   @Column({ type: 'varchar', length: 30 }) planCode!: string;
+  @Column({ type: 'varchar', length: 20, default: 'monthly' }) interval!: string;
   @Column({ type: 'varchar', length: 30 }) provider!: string;
   @Column({ type: 'varchar', length: 30 }) status!: string;
   @Column({ type: 'int', default: 0 }) amount!: number;
+  @Column({ type: 'varchar', length: 40, nullable: true }) couponCode!: string | null;
+  @Column({ type: 'int', default: 0 }) discountAmount!: number;
+  @Column({ type: 'boolean', default: true }) autoRenew!: boolean;
+  @Column({ type: 'datetime', nullable: true }) suspendedAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) cancelledAt!: Date | null;
   @Column({ type: 'datetime', nullable: true }) trialEndsAt!: Date | null;
   @Column({ type: 'datetime', nullable: true }) currentPeriodStart!: Date | null;
   @Column({ type: 'datetime', nullable: true }) currentPeriodEnd!: Date | null;
@@ -590,11 +632,93 @@ export class Horoscope extends TenantBaseEntity {
   @Column({ type: 'text' }) textTe!: string;
 }
 
+@Entity('domain_provisioning_logs')
+export class DomainProvisioningLog extends AppBaseEntity {
+  @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
+  @Column({ type: 'char', length: 36, nullable: true }) @Index() domainId!: string | null;
+  @Column({ type: 'varchar', length: 60 }) action!: string;
+  @Column({ type: 'varchar', length: 20 }) status!: string;
+  @Column({ type: 'varchar', length: 1000, nullable: true }) message!: string | null;
+  @Column({ type: 'json', nullable: true }) detail!: Record<string, unknown> | null;
+  @Column({ type: 'char', length: 36, nullable: true }) actorId!: string | null;
+}
+
+@Entity('domain_renewals')
+export class DomainRenewal extends AppBaseEntity {
+  @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
+  @Column({ type: 'char', length: 36 }) @Index() domainId!: string;
+  @Column({ type: 'int', default: 1 }) years!: number;
+  @Column({ type: 'int', default: 0 }) amount!: number;
+  @Column({ type: 'char', length: 36, nullable: true }) invoiceId!: string | null;
+  @Column({ type: 'datetime' }) expiresAt!: Date;
+  @Column({ type: 'varchar', length: 300, nullable: true }) notes!: string | null;
+}
+
+@Entity('platform_invoices')
+export class PlatformInvoice extends AppBaseEntity {
+  @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
+  @Column({ type: 'char', length: 36, nullable: true }) subscriptionId!: string | null;
+  @Column({ type: 'varchar', length: 50, unique: true }) number!: string;
+  @Column({ type: 'varchar', length: 20, default: 'monthly' }) interval!: string;
+  @Column({ type: 'varchar', length: 20, default: 'issued' }) status!: string;
+  @Column({ type: 'int', default: 0 }) amount!: number;
+  @Column({ type: 'int', default: 0 }) discountAmount!: number;
+  @Column({ type: 'int', default: 0 }) gstAmount!: number;
+  @Column({ type: 'int', default: 0 }) totalAmount!: number;
+  @Column({ type: 'varchar', length: 3, default: 'INR' }) currency!: string;
+  @Column({ type: 'datetime' }) periodStart!: Date;
+  @Column({ type: 'datetime' }) periodEnd!: Date;
+  @Column({ type: 'datetime', nullable: true }) dueAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) paidAt!: Date | null;
+  @Column({ type: 'json', nullable: true }) lineItems!: unknown[] | null;
+  @Column({ type: 'varchar', length: 500, nullable: true }) notes!: string | null;
+}
+
+@Entity('platform_payments')
+export class PlatformPayment extends AppBaseEntity {
+  @Column({ type: 'char', length: 36 }) @Index() tenantId!: string;
+  @Column({ type: 'char', length: 36, nullable: true }) invoiceId!: string | null;
+  @Column({ type: 'char', length: 36, nullable: true }) subscriptionId!: string | null;
+  @Column({ type: 'varchar', length: 30, default: 'manual' }) provider!: string;
+  @Column({ type: 'varchar', length: 120, nullable: true }) providerPaymentId!: string | null;
+  @Column({ type: 'varchar', length: 120, unique: true }) idempotencyKey!: string;
+  @Column({ type: 'int', default: 0 }) amount!: number;
+  @Column({ type: 'varchar', length: 3, default: 'INR' }) currency!: string;
+  @Column({ type: 'varchar', length: 30, default: 'captured' }) status!: string;
+  @Column({ type: 'json', nullable: true }) metadata!: Record<string, unknown> | null;
+}
+
+@Entity('coupons')
+export class Coupon extends AppBaseEntity {
+  @Column({ type: 'varchar', length: 40, unique: true }) code!: string;
+  @Column({ type: 'varchar', length: 200, nullable: true }) description!: string | null;
+  @Column({ type: 'int', default: 0 }) percentOff!: number;
+  @Column({ type: 'int', default: 0 }) amountOff!: number;
+  @Column({ type: 'varchar', length: 30, nullable: true }) appliesToPlan!: string | null;
+  @Column({ type: 'int', nullable: true }) maxRedemptions!: number | null;
+  @Column({ type: 'int', default: 0 }) redeemed!: number;
+  @Column({ type: 'datetime', nullable: true }) startsAt!: Date | null;
+  @Column({ type: 'datetime', nullable: true }) expiresAt!: Date | null;
+  @Column({ type: 'boolean', default: true }) isActive!: boolean;
+}
+
+@Entity('platform_notifications')
+export class PlatformNotification extends AppBaseEntity {
+  @Column({ type: 'varchar', length: 60 }) type!: string;
+  @Column({ type: 'varchar', length: 200 }) title!: string;
+  @Column({ type: 'varchar', length: 1000 }) message!: string;
+  @Column({ type: 'varchar', length: 20, default: 'info' }) severity!: string;
+  @Column({ type: 'char', length: 36, nullable: true }) @Index() tenantId!: string | null;
+  @Column({ type: 'datetime', nullable: true }) readAt!: Date | null;
+  @Column({ type: 'json', nullable: true }) metadata!: Record<string, unknown> | null;
+}
+
 export const ENTITIES = [
   Plan, Tenant, TenantDomain, User, RefreshToken, OtpCode, Category, District, Tag, Media,
   Article, ArticleView, ArticleTag, ArticleRevision, Menu, HomepageBlock, StaticPage, SpotNews, Comment,
   Tip, Bookmark, ReadingHistory, NewsletterSubscriber, Ad, AdEvent, EpaperEdition, EpaperPage,
   EpaperClip, ReaderSubscription, TenantSubscription, Payment, Invoice, PushSubscription,
   PushCampaign, PushDelivery, Redirect, AuditLog, Job, PlatformSetting, FeatureFlag, Gallery,
-  Video, WebStory, Podcast, Cartoon, Horoscope,
+  Video, WebStory, Podcast, Cartoon, Horoscope, DomainProvisioningLog, DomainRenewal,
+  PlatformInvoice, PlatformPayment, Coupon, PlatformNotification,
 ] as const;

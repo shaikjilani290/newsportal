@@ -95,6 +95,20 @@ const envSchema = z.object({
   SEED_READER_PASSWORD: z.string().default('Reader#2026'),
   ALERT_WEBHOOK_URL: z.string().default(''),
   BACKUP_DIR: z.string().default('./storage/backups'),
+  // Domain hosting/SSL automation. Caddy On-Demand TLS calls the public
+  // authorization endpoint; the API never runs shell commands.
+  PROVISIONING_MODE: z.enum(['caddy_ondemand', 'manual']).default('caddy_ondemand'),
+  CADDY_ASK_URL: z.string().default('http://127.0.0.1:4000/api/public/domain/ask'),
+  CADDY_ADMIN_URL: z.string().default('http://127.0.0.1:2019'),
+  PROVISIONING_TLS_CHECK_TIMEOUT_MS: z.coerce.number().default(5000),
+  PROVISIONING_RETRY_LIMIT: z.coerce.number().default(3),
+  PROVISIONING_CONCURRENCY: z.coerce.number().default(10),
+  SSL_RENEW_BEFORE_DAYS: z.coerce.number().default(30),
+  SSL_CERT_DAYS: z.coerce.number().default(90),
+  DOMAIN_RENEW_BEFORE_DAYS: z.coerce.number().default(30),
+  DOMAIN_DEFAULT_YEARS: z.coerce.number().default(1),
+  DEFAULT_PLATFORM_LANGUAGE: z.string().default('te'),
+  DEFAULT_DASHBOARD_LANGUAGE: z.string().default('en'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

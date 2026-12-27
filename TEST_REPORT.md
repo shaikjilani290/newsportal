@@ -1,6 +1,7 @@
 # Test report
 
-Run date: 2026-12-26
+Run date: 2026-12-26, refreshed 2026-12-27 after the SaaS, domain/SSL, onboarding and
+multilingual dashboard work.
 Host: Windows local development, Node v22.23.4, pnpm 10.34.5, PHP 8.3.23,
 MySQL 8.4.13 on `127.0.0.1:3310`.
 
@@ -12,16 +13,17 @@ payment/Google OAuth keys (see `KNOWN_ISSUES.md`).
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Strict TypeScript | `pnpm typecheck` | **PASS** — 4/4 workspace projects |
-| ESLint | `pnpm lint` | **PASS** — 0 errors, 0 warnings |
-| API + shared regression suites | `pnpm --filter @news/api test` | **PASS** — 5 suites, 31/31 tests |
-| Web unit tests | `pnpm --filter @news/web test` | **PASS** — 2 files, 7/7 tests |
+| Strict TypeScript | `pnpm typecheck` | **PASS** — 4/4 workspace projects (re-run 2026-12-27) |
+| ESLint | `pnpm lint` | **PASS** — 0 errors (1 existing API warning) |
+| API regression suites | `pnpm --filter @news/api test` | **PASS** — 7 suites, 54/54 tests |
+| API SaaS lifecycle spec (re-run 2026-12-27) | `pnpm --filter @news/api test -- saas-provisioning` | **PASS** — 9/9 tests |
+| Web unit tests | `pnpm --filter @news/web test` | **PASS** — 4 files, 18/18 tests |
 | Worker unit tests | `pnpm --filter @news/worker test` | **PASS** — 1 suite, 3/3 tests |
 | Storage gateway self-checks | `pnpm gateway:test` | **PASS** — 22/22 checks |
-| Production builds | `pnpm build` | **PASS** — shared, api, worker, web |
-| Browser E2E | `pnpm --filter @news/web exec playwright test` | **PASS** — 17/17 (desktop + mobile) |
+| Production builds | `pnpm build` | **PASS** — shared, api, worker, web (web rebuilt 2026-12-27) |
+| Browser E2E | `pnpm --filter @news/web exec playwright test` | **PASS** — 24/24 (13 desktop + 11 mobile, re-run 2026-12-27) |
 | Performance budget smoke | `pnpm lighthouse` | **PASS** — 3/3 routes |
-| Load smoke | `pnpm loadtest` | **PASS** — 528/528 requests, 0 failed |
+| Load smoke | `pnpm loadtest` | **PASS** — 262/262 requests, 0 failed |
 
 ## API tests
 
@@ -31,29 +33,37 @@ under `.local/test-*`, and the dev database `news_portal` is never touched (veri
 row counts unchanged).
 
 ```
-Test Suites: 5 passed, 5 total
-Tests:       31 passed, 31 total
+Test Suites: 7 passed, 7 total
+Tests:       54 passed, 54 total
 ```
 
 | Suite | Covers |
 | --- | --- |
 | `api.integration.spec.ts` | tenant resolution by host, public analytics/views, RBAC between tenant admin, reader and platform owner, Google status, CSRF on mutations |
 | `api.security.spec.ts` | malformed input, cookie hardening, CSRF rejection, cross-host session isolation, login lockout messaging, health secrecy, Razorpay webhook HMAC + idempotent replay |
+| `mobile-experience.spec.ts` | mobile-feed modes/filters/pagination, spot-news display shape + publishing, tenant-branded PWA icon PNG sizes, push VAPID key/validation/cookie-derived userId/unsubscribe, reader mobile preferences validation + enriched bookmarks, article short summary + mobile cover persistence, `.localhost` tenant resolution |
 | `url-safety.spec.ts` | shared redirect/URL helpers and schema URL validation for canonical, menu, social, live TV, ads, push, redirects, video |
 | `sanitize.spec.ts` | rich-text/page/ad HTML sanitization and strict AdSense loader/push allow-list |
 | `rate-limit.spec.ts` | spoofed internal/tenant headers ignored, internal token never exempts auth login, legacy + `/admin/site/*` routes consolidated while preserving URLs, unsafe payload rejection, AdSense/HTML sanitization stored, sanitizer map, scheduled article promotion exactly once |
+| `saas-provisioning.spec.ts` | Starter plan seed at ₹500/month and ₹6,000/year, live overview metrics and every Super Admin GET endpoint (including user-row fields), TLS ask 200/403/invalid, full 10-step onboarding, English default + Telugu staff preference across relogin with independent public Telugu, tenant isolation, aliases/DNS/uniqueness, subscription renewal/cancel/storage, domain suspend/reactivate/renew, tenant suspend/reactivate without data deletion |
 
 ## Web tests
 
 ```
-Test Files  2 passed (2)
-Tests       7 passed (7)
+Test Files  4 passed (4)
+Tests       18 passed (18)
 ```
 
 - `src/lib/format.test.ts` — Telugu/English date formatting, reading time, compact
   numbers, slugs and article URLs.
 - `src/lib/auth-redirect.test.ts` — `postLoginPath` restricts `next` to each role's
   console, rejects open redirects and protocol-relative/backslash/scheme inputs.
+- `src/lib/mobile-prefs.test.ts` — mobile preference defaults/normalization, per-tenant
+  storage keys, bookmark toggle, Telugu/English title and short-summary selection,
+  feed query building, mobile cover + srcSet selection, theme resolution and reading
+  time labels.
+- `src/lib/i18n/dictionary.test.ts` — English and Telugu dictionaries have the same
+  keys, placeholder-consistent interpolation and non-empty values.
 
 ## Worker tests
 
@@ -99,8 +109,14 @@ ALL PASSED (22 checks)
 server (`next start`) and NestJS API (`start:prod`).
 
 ```
-17 passed
+24 passed
 ```
+
+The mobile project (`Pixel 7`) runs on `http://localhost:3000` because Chromium treats
+loopback as a secure context, enabling real service-worker registration, cache
+inspection and offline navigation tests. Playwright starts the servers with
+`DEV_DEFAULT_TENANT=demo`, which maps loopback to the demo publication only when that
+env var is explicitly set.
 
 | Spec | Desktop | Mobile |
 | --- | --- | --- |
@@ -109,6 +125,8 @@ server (`next start`) and NestJS API (`start:prod`).
 | Tenant-branded PWA manifest + service worker | PASS | PASS |
 | Branded 404, no stack trace | PASS | PASS |
 | Staff sign-in, analytics chart, e-paper tools | PASS | — |
+| Tenant dashboard opens in English; Telugu switch persists on reload and logout/login | PASS | — |
+| Super Admin pages render in English only (overview, onboarding, domains, users) | PASS | — |
 | Anonymous visitor redirected from console | PASS | — |
 | Platform owner cross-tenant analytics and tenants | PASS | — |
 | Reader cannot open `/admin` | PASS | — |
@@ -117,19 +135,31 @@ server (`next start`) and NestJS API (`start:prod`).
 | API proxy strips spoofed internal/tenant/host headers | PASS | — |
 | Forged access cookie never renders console shell | PASS | — |
 | Platform host gates `/superadmin` at login | PASS | — |
+| Mobile swipe deck: tabs, next-story control, list toggle, language toggle, shell metrics | — | PASS |
+| Mobile section + local feeds filter through the mobile API | — | PASS |
+| Article mobile tools save locally; bookmarks page persists + removes offline | — | PASS |
+| Profile preferences (language/theme/view) persist; install panel renders | — | PASS |
+| Signed-in reader syncs preferences + server bookmarks; sign out clears session | — | PASS |
+| Manifest + tenant icon + SW offline shell (`/` cached, inline fallback) | — | PASS |
+| Spot news renders short updates with mobile layout | — | PASS |
 
-Screenshots were regenerated from the production build into `docs/screenshots/`
-(11 captures: home desktop/mobile, article, e-paper, spot news, login, tenant
-dashboard/analytics/e-paper manager, platform overview/tenants).
+Screenshots were regenerated from the production build on 2026-12-27 into
+`docs/screenshots/` (37 captures): public site desktop/mobile (home, article,
+e-paper, spot news, login, mobile categories/local/bookmarks/profile), tenant
+dashboard in English (dashboard, articles, analytics, e-paper, settings/domains)
+and in Telugu (dashboard, analytics), and 18 Super Admin pages in English
+(overview, onboarding, tenants, domains, SSL, plans, subscriptions, invoices,
+payments, revenue, hosting, users, notifications, settings, jobs, audit,
+analytics, system).
 
 ## Performance
 
 `pnpm lighthouse` (route budget smoke test, after warmup):
 
 ```
-PASS /               132.0KB 113ms
-PASS /search?q=news   31.8KB  82ms
-PASS /rss.xml          7.5KB  43ms
+PASS /               143.5KB 149ms
+PASS /search?q=news   36.8KB  79ms
+PASS /rss.xml          7.5KB  38ms
 [perf] all budgets passed
 ```
 
@@ -139,11 +169,12 @@ Budgets are 450 KB/900 ms for home, 350 KB/1200 ms for search, 200 KB/900 ms for
 15 seconds on the production build:
 
 ```json
-{ "requests": 528, "ok": 528, "failed": 0, "rps": 35.2, "avgMs": 569.3, "p95Ms": 928.5, "p99Ms": 1776.2, "mbReceived": 30.4 }
+{ "requests": 262, "ok": 262, "failed": 0, "rps": 17.5, "avgMs": 1155.1, "p95Ms": 2422.6, "p99Ms": 3908.4, "mbReceived": 15.39 }
 ```
 
-These figures come from a Windows laptop and are not a capacity guarantee. Repeat on
-the production VPS after warmup for real numbers.
+These figures come from a Windows laptop running MySQL, the API and the web server at
+the same time and are not a capacity guarantee. Repeat on the production VPS after
+warmup for real numbers.
 
 ## Build
 
@@ -157,7 +188,9 @@ apps/web         PASS (Next.js production build, middleware included)
 ## Manual verification not covered by automated tests (Ubuntu VPS only)
 
 - `sudo nginx -t`, systemd reboot recovery and `ufw status` on the target host.
-- `sudo certbot --nginx` issuance/renewal and DNS A/AAAA records.
+- `sudo caddy validate`, Caddy On-Demand TLS issuance for a real custom domain and
+  certificate renewal (local runs use the `manual`/simulated path without a public
+  ACME challenge). The `/api/public/domain/ask` decision logic is covered by tests.
 - Validation of the PHP-FPM gateway pool and a live signed upload through Nginx.
 - Production env boot with real secrets.
 - Live Google OAuth consent round-trip (requires a real Google client).

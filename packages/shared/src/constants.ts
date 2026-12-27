@@ -3,6 +3,23 @@ export const DEFAULT_LOCALE = 'te' as const;
 export const SUPPORTED_LOCALES = ['te', 'en'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
+/**
+ * Language registries. New languages are added here and in the dashboard
+ * dictionaries only; no component hardcodes a language list.
+ */
+export const DASHBOARD_LANGUAGES = [
+  { code: 'en', label: 'English', nativeLabel: 'English' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు' },
+] as const;
+export type DashboardLanguage = (typeof DASHBOARD_LANGUAGES)[number]['code'];
+export const DEFAULT_DASHBOARD_LANGUAGE: DashboardLanguage = 'en';
+export const DEFAULT_SUPERADMIN_LANGUAGE = 'en' as const;
+export const CONTENT_LANGUAGES = [
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు' },
+  { code: 'en', label: 'English', nativeLabel: 'English' },
+] as const;
+export type ContentLanguage = (typeof CONTENT_LANGUAGES)[number]['code'];
+
 export const TIMEZONE = 'Asia/Kolkata';
 export const PAGE_SIZE = 12;
 
@@ -27,8 +44,15 @@ export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
 export const SPOT_STATUSES = ['pending','approved','rejected','published'] as const;
 export type SpotStatus = (typeof SPOT_STATUSES)[number];
 
-export const DOMAIN_STATUSES = ['pending_dns','verified','ssl_active','failed'] as const;
+export const DOMAIN_STATUSES = ['pending_dns','verified','provisioning','ssl_active','failed','suspended','expired'] as const;
 export type DomainStatus = (typeof DOMAIN_STATUSES)[number];
+export const SSL_STATUSES = ['none','pending','issued','renewing','failed','expired'] as const;
+export type SslStatus = (typeof SSL_STATUSES)[number];
+export const DOMAIN_KINDS = ['platform','custom','alias'] as const;
+export type DomainKind = (typeof DOMAIN_KINDS)[number];
+export const BILLING_INTERVALS = ['monthly','yearly'] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
+export const PLATFORM_STATUSES = ['onboarding','trial','active','past_due','suspended','deleted'] as const;
 
 export const COMMENT_STATUSES = ['pending','approved','rejected'] as const;
 export const SUBSCRIPTION_STATUSES = ['trialing','active','past_due','suspended','cancelled'] as const;
@@ -131,11 +155,13 @@ export const HOROSCOPE_SIGNS = [
   { slug: 'pisces', te: 'మీనం', en: 'Pisces' },
 ] as const;
 
+// Platform plan prices are stored in paise (₹1 = 100 paise).
+// Starter launch price: ₹500 monthly / ₹6,000 yearly (includes one standard domain on annual billing).
 export const PLAN_SEEDS = [
-  { code: 'free', name: 'Free Trial', priceMonthly: 0, staffSeats: 3, articlesPerMonth: 50, storageGb: 1, epaperPagesPerMonth: 0, customDomains: 0, pushesPerMonth: 500, whiteLabel: false, trialDays: 14 },
-  { code: 'starter', name: 'Starter', priceMonthly: 1499, staffSeats: 8, articlesPerMonth: 1000, storageGb: 10, epaperPagesPerMonth: 300, customDomains: 1, pushesPerMonth: 10000, whiteLabel: false, trialDays: 14 },
-  { code: 'growth', name: 'Growth', priceMonthly: 3999, staffSeats: 25, articlesPerMonth: 5000, storageGb: 40, epaperPagesPerMonth: 1500, customDomains: 3, pushesPerMonth: 50000, whiteLabel: true, trialDays: 14 },
-  { code: 'publisher', name: 'Publisher', priceMonthly: 8999, staffSeats: 100, articlesPerMonth: 30000, storageGb: 150, epaperPagesPerMonth: 10000, customDomains: 10, pushesPerMonth: 250000, whiteLabel: true, trialDays: 14 },
+  { code: 'free', name: 'Free Trial', description: '14-day evaluation plan with one platform subdomain.', priceMonthly: 0, priceYearly: 0, includesDomain: false, staffSeats: 3, articlesPerMonth: 50, storageGb: 1, epaperPagesPerMonth: 0, customDomains: 0, pushesPerMonth: 500, whiteLabel: false, trialDays: 14, graceDays: 5, extraStoragePrice: 0, domainRegistrationPrice: 0, domainRenewalPrice: 0, features: ['News website', 'Platform subdomain', 'Newsroom management'] },
+  { code: 'starter', name: 'Starter', description: 'Launch plan for independent newspapers. Standard domain included with annual billing.', priceMonthly: 50000, priceYearly: 600000, includesDomain: true, staffSeats: 10, articlesPerMonth: 1000, storageGb: 10, epaperPagesPerMonth: 300, customDomains: 3, pushesPerMonth: 10000, whiteLabel: false, trialDays: 14, graceDays: 7, extraStoragePrice: 10000, domainRegistrationPrice: 80000, domainRenewalPrice: 80000, features: ['Managed hosting', 'SSL certificate', 'News website', 'Branded PWA', 'E-paper', 'Newsroom management', 'Advertisement management', 'Standard domain included with annual billing'] },
+  { code: 'growth', name: 'Growth', description: 'For growing newsrooms with more staff, storage and domains.', priceMonthly: 149900, priceYearly: 1499000, includesDomain: true, staffSeats: 30, articlesPerMonth: 5000, storageGb: 50, epaperPagesPerMonth: 1500, customDomains: 10, pushesPerMonth: 50000, whiteLabel: true, trialDays: 14, graceDays: 7, extraStoragePrice: 10000, domainRegistrationPrice: 80000, domainRenewalPrice: 80000, features: ['Everything in Starter', 'Managed hosting', 'SSL certificate', 'News website', 'Branded PWA', 'E-paper', 'Newsroom management', 'Advertisement management', 'Priority support'] },
+  { code: 'publisher', name: 'Publisher', description: 'High-volume publishing groups and multi-edition newspapers.', priceMonthly: 399900, priceYearly: 3999000, includesDomain: true, staffSeats: 150, articlesPerMonth: 30000, storageGb: 200, epaperPagesPerMonth: 10000, customDomains: 50, pushesPerMonth: 250000, whiteLabel: true, trialDays: 14, graceDays: 10, extraStoragePrice: 8000, domainRegistrationPrice: 80000, domainRenewalPrice: 80000, features: ['Everything in Growth', 'Managed hosting', 'SSL certificate', 'News website', 'Branded PWA', 'E-paper', 'Newsroom management', 'Advertisement management', 'Dedicated onboarding'] },
 ] as const;
 
 export const HOMEPAGE_THEMES = [

@@ -20,23 +20,23 @@ import { ContentService } from './content.service';
 import { AdminCommonService } from './admin-common.service';
 import { RevalidateService } from './revalidate.service';
 import { ScheduledPublishService } from './scheduled-publish.service';
-import { PublicSpotController } from '../public/public-spot.controller';
 import { SiteController } from './site.controller';
 import { SiteService } from './site.service';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsService } from './subscriptions.service';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
+import { PushModule } from '../push/push.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([
+  imports: [PushModule, TypeOrmModule.forFeature([
     Article, ArticleView, ArticleTag, ArticleRevision, Category, District, Tag, Media, User, Menu, HomepageBlock,
     StaticPage, Ad, Redirect, NewsletterSubscriber, Comment, Tip, SpotNews, Tenant, Plan, TenantDomain,
     TenantSubscription, AuditLog, Job, EpaperEdition, Payment, ReaderSubscription,
   ])],
   controllers: [
     ArticlesController, MediaController, TaxonomyController, SettingsController, DomainAskController,
-    UsersController, ContentController, PublicSpotController, SiteController, SubscriptionsController, AnalyticsController,
+    UsersController, ContentController, SiteController, SubscriptionsController, AnalyticsController,
   ],
   providers: [
     ArticlesService, MediaService, TaxonomyService, SettingsService, UsersService, ContentService,

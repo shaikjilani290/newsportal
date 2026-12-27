@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as dns from 'node:dns/promises';
 import { randomBytes } from 'node:crypto';
 import { brandingSchema, settingsSchema, RESERVED_SUBDOMAINS } from '@news/shared';
+import { DomainProvisioningService } from '../common/services/domain-provisioning.service';
+import { assertSafeDomain } from '../common/utils/domain';
 import { Tenant, TenantDomain, TenantSubscription, Plan } from '../database/entities';
 import { TenantContextService } from '../common/context/tenant-context';
 import { AppConfigService } from '../config/app-config.service';
@@ -21,6 +22,7 @@ export class SettingsService {
     private readonly audit: AuditService,
     private readonly revalidate: RevalidateService,
     private readonly common: AdminCommonService,
+    private readonly domainProvisioning: DomainProvisioningService,
     @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
     @InjectRepository(TenantDomain) private readonly domains: Repository<TenantDomain>,
     @InjectRepository(TenantSubscription) private readonly subscriptions: Repository<TenantSubscription>,
@@ -81,73 +83,66 @@ export class SettingsService {
       ...d,
       instructions: {
         type: 'TXT', name: '_newsportal.' + d.domain, value: d.verificationToken,
-        note: d.domain.endsWith('.' + this.config.value.PLATFORM_DOMAIN)
+        records: this.domainProvisioning.dnsInstructions(d.domain, d.verificationToken),
+        note: this.domainProvisioning.isPlatformSubdomain(d.domain)
           ? 'Platform subdomains are activated automatically.'
-          : 'Point an A record to your server and add this TXT record before verification.',
+          : 'Point an A record to the server and add this TXT record before verification. SSL is issued automatically after verification.',
       },
       url: (this.config.value.NODE_ENV === 'production' ? 'https://' : 'http://') + d.domain,
       siteSlug: tenant?.slug,
     }));
   }
 
-  async addDomain(rawDomain: string) {
-    const domain = rawDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '');
-    if (!/^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}$/.test(domain)) throw new BadRequestException('Enter a valid domain, for example news.example.com');
+  async addDomain(rawDomain: string, alias = false) {
+    const domain = assertSafeDomain(rawDomain);
     const labels = domain.split('.');
-    if (RESERVED_SUBDOMAINS.includes(labels[0] as (typeof RESERVED_SUBDOMAINS)[number]) && !domain.endsWith('.' + this.config.value.PLATFORM_DOMAIN)) throw new BadRequestException('That subdomain is reserved');
-    if (domain === this.config.value.PLATFORM_HOST) throw new BadRequestException('That domain belongs to the platform');
+    const isPlatformSubdomain = this.domainProvisioning.isPlatformSubdomain(domain);
+    if (RESERVED_SUBDOMAINS.includes(labels[0] as (typeof RESERVED_SUBDOMAINS)[number]) && !isPlatformSubdomain) throw new BadRequestException('That subdomain is reserved');
+    if (domain === this.config.value.PLATFORM_HOST.toLowerCase()) throw new BadRequestException('That domain belongs to the platform');
     if (await this.domains.findOne({ where: { domain } })) throw new BadRequestException('This domain is already connected');
+    if (isPlatformSubdomain) {
+      const slug = this.domainProvisioning.platformSlug(domain);
+      const tenant = await this.tenants.findOne({ where: { id: this.tenantId } });
+      if (slug !== tenant?.slug) throw new BadRequestException('Platform subdomains must match your publication address');
+    }
     const limits = await this.common.planLimits();
-    const count = await this.domains.count({ where: { tenantId: this.tenantId } });
-    const isPlatformSubdomain = domain.endsWith('.' + this.config.value.PLATFORM_DOMAIN);
-    if (!isPlatformSubdomain && count >= Math.max(1, limits.customDomains)) throw new BadRequestException('Your plan allows ' + limits.customDomains + ' custom domains');
+    const existing = await this.domains.find({ where: { tenantId: this.tenantId } });
+    const customCount = existing.filter((row) => !this.domainProvisioning.isPlatformSubdomain(row.domain)).length;
+    if (!isPlatformSubdomain && customCount >= Math.max(0, limits.customDomains)) throw new BadRequestException('Your plan allows ' + limits.customDomains + ' custom domains and aliases');
+    const verificationToken = 'np-' + randomBytes(16).toString('hex');
     const record = await this.domains.save(this.domains.create({
-      tenantId: this.tenantId, domain, isPrimary: false,
-      status: isPlatformSubdomain ? 'verified' : 'pending_dns',
-      verificationToken: 'np-' + randomBytes(16).toString('hex'),
+      tenantId: this.tenantId, domain, kind: isPlatformSubdomain ? 'platform' : (alias ? 'alias' : 'custom'), isPrimary: false,
+      status: 'pending_dns', sslStatus: 'none',
+      verificationToken,
+      dnsRecords: this.domainProvisioning.dnsInstructions(domain, verificationToken),
     }));
-    await this.audit.record('domain.add', 'domain', record.id, { domain });
-    if (isPlatformSubdomain) await this.makePrimary(record.id);
+    await this.audit.record(alias ? 'domain.alias.add' : 'domain.add', 'domain', record.id, { domain });
+    await this.domainProvisioning.log({ tenantId: this.tenantId, domainId: record.id, action: alias ? 'domain.alias.add' : 'domain.add', status: 'info', message: 'Domain added; ownership verification pending', actorId: this.context.currentUser().id ?? null });
+    if (isPlatformSubdomain) {
+      await this.domainProvisioning.verifyOwnership(record.id, this.context.currentUser().id ?? null);
+      if (!existing.some((row) => row.isPrimary)) await this.makePrimary(record.id);
+    }
+    this.domainProvisioning.invalidateResolver();
     return this.listDomains();
   }
 
   async verifyDomain(id: string) {
     const record = await this.domains.findOne({ where: { id, tenantId: this.tenantId } });
     if (!record) throw new NotFoundException('Domain not found');
-    if (record.domain.endsWith('.' + this.config.value.PLATFORM_DOMAIN)) {
-      record.status = 'verified'; record.lastCheckedAt = new Date(); record.failureReason = null;
-      await this.domains.save(record);
-      return { status: record.status, message: 'Platform subdomain is active.' };
-    }
-    try {
-      const txt = await dns.resolveTxt('_newsportal.' + record.domain);
-      const flat = txt.map((parts) => parts.join(''));
-      record.lastCheckedAt = new Date();
-      if (!flat.includes(record.verificationToken)) {
-        record.status = 'failed'; record.failureReason = 'TXT record does not match the verification token';
-        await this.domains.save(record);
-        return { status: record.status, message: 'TXT record found but the token does not match.', instructions: { name: '_newsportal.' + record.domain, value: record.verificationToken } };
-      }
-      record.status = 'verified'; record.failureReason = null;
-      await this.domains.save(record);
-      await this.audit.record('domain.verify', 'domain', record.id, { domain: record.domain });
-      return { status: record.status, message: 'Domain verified. TLS will be issued on first visit.' };
-    } catch (error) {
-      record.status = 'failed'; record.lastCheckedAt = new Date(); record.failureReason = (error as Error).message;
-      await this.domains.save(record);
-      return { status: record.status, message: 'DNS TXT record not found yet. DNS can take up to 24 hours to propagate.', instructions: { name: '_newsportal.' + record.domain, value: record.verificationToken } };
-    }
+    return this.domainProvisioning.verifyOwnership(id, this.context.currentUser().id ?? null);
   }
 
   async makePrimary(id: string) {
     const record = await this.domains.findOne({ where: { id, tenantId: this.tenantId } });
     if (!record) throw new NotFoundException('Domain not found');
-    if (record.status !== 'verified' && record.status !== 'ssl_active') throw new BadRequestException('Verify the domain before making it primary');
+    if (!['verified', 'provisioning', 'ssl_active'].includes(record.status)) throw new BadRequestException('Verify the domain before making it primary');
     await this.domains.update({ tenantId: this.tenantId }, { isPrimary: false });
     record.isPrimary = true;
     await this.domains.save(record);
     const tenant = await this.tenants.findOne({ where: { id: this.tenantId } });
     if (tenant) { tenant.primaryDomain = record.domain; await this.tenants.save(tenant); }
+    await this.domainProvisioning.log({ tenantId: this.tenantId, domainId: record.id, action: 'domain.primary', status: 'success', message: 'Primary domain updated', actorId: this.context.currentUser().id ?? null });
+    await this.audit.record('domain.primary', 'domain', record.id, { domain: record.domain });
     await this.revalidate.tags(['settings', 'home']);
     return { ok: true, primaryDomain: record.domain };
   }
@@ -156,21 +151,16 @@ export class SettingsService {
     const record = await this.domains.findOne({ where: { id, tenantId: this.tenantId } });
     if (!record) throw new NotFoundException('Domain not found');
     if (record.isPrimary) throw new BadRequestException('Choose another primary domain before removing this one');
+    if (this.domainProvisioning.isPlatformSubdomain(record.domain)) throw new BadRequestException('The default platform subdomain cannot be removed');
     await this.domains.remove(record);
+    await this.domainProvisioning.log({ tenantId: this.tenantId, domainId: null, action: 'domain.remove', status: 'success', message: 'Removed domain ' + record.domain, actorId: this.context.currentUser().id ?? null });
     await this.audit.record('domain.remove', 'domain', id, { domain: record.domain });
     return { ok: true };
   }
 
-  async domainAsk(domain: string): Promise<{ ok: boolean; tenantId?: string }> {
-    const clean = domain.toLowerCase().split(':')[0];
-    const record = await this.domains.findOne({ where: { domain: clean } });
-    if (record && ['verified', 'ssl_active'].includes(record.status)) return { ok: true, tenantId: record.tenantId };
-    if (clean.endsWith('.' + this.config.value.PLATFORM_DOMAIN)) {
-      const slug = clean.slice(0, -(this.config.value.PLATFORM_DOMAIN.length + 1));
-      const tenant = await this.tenants.findOne({ where: { slug } });
-      if (tenant) return { ok: true, tenantId: tenant.id };
-    }
-    return { ok: false };
+  async domainAsk(domain: string): Promise<{ ok: boolean; reason?: string }> {
+    const result = await this.domainProvisioning.isAuthorizedForTls(domain);
+    return { ok: result.allowed, reason: result.reason };
   }
 
   async updateSubscriptionPrice(priceInr: number) {

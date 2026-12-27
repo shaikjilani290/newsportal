@@ -34,16 +34,19 @@ export class AdminCommonService {
     }
   }
 
-  async planLimits(): Promise<{ staffSeats: number; articlesPerMonth: number; storageGb: number; epaperPagesPerMonth: number; customDomains: number; pushesPerMonth: number }> {
+  async planLimits(): Promise<{ staffSeats: number; articlesPerMonth: number; storageGb: number; epaperPagesPerMonth: number; customDomains: number; pushesPerMonth: number; extraStorageGb: number; includesDomain: boolean; features: string[] }> {
     const tenant = await this.tenants.findOne({ where: { id: this.tenantId } });
     const plan = tenant?.planCode ? await this.plans.findOne({ where: { code: tenant.planCode } }) : null;
     return {
       staffSeats: plan?.staffSeats ?? this.config.value.MAX_STAFF_SEATS_FALLBACK,
       articlesPerMonth: plan?.articlesPerMonth ?? 100,
-      storageGb: plan?.storageGb ?? this.config.value.STORAGE_QUOTA_GB,
+      storageGb: (plan?.storageGb ?? this.config.value.STORAGE_QUOTA_GB) + (tenant?.extraStorageGb ?? 0),
       epaperPagesPerMonth: plan?.epaperPagesPerMonth ?? 0,
       customDomains: plan?.customDomains ?? 0,
       pushesPerMonth: plan?.pushesPerMonth ?? 0,
+      extraStorageGb: tenant?.extraStorageGb ?? 0,
+      includesDomain: Boolean(plan?.includesDomain),
+      features: plan?.features ?? [],
     };
   }
 

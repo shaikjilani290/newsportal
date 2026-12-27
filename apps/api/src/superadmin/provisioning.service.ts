@@ -20,9 +20,14 @@ interface ProvisionInput {
   adminEmail: string;
   password: string;
   language?: 'te' | 'en';
+  publicLanguage?: 'te' | 'en';
+  contentLanguage?: 'te' | 'en';
   theme?: string;
   template?: string;
   planCode?: PlanCode;
+  interval?: 'monthly' | 'yearly';
+  business?: Record<string, unknown>;
+  onboarding?: boolean;
 }
 
 @Injectable()
@@ -43,7 +48,7 @@ export class ProvisioningService {
     const result: Plan[] = [];
     for (const seed of PLAN_SEEDS) {
       let plan = await this.plans.findOne({ where: { code: seed.code } });
-      if (!plan) plan = await this.plans.save(this.plans.create({ ...seed, isActive: true }));
+      if (!plan) plan = await this.plans.save(this.plans.create({ ...seed, features: [...seed.features], isActive: true }));
       result.push(plan);
     }
     return result;
@@ -59,12 +64,21 @@ export class ProvisioningService {
     const plan = plans.find((p) => p.code === (input.planCode ?? 'free'));
     if (!plan) throw new NotFoundException('Plan not found');
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    const publicLanguage = input.publicLanguage ?? input.language ?? 'te';
+    const contentLanguage = input.contentLanguage ?? publicLanguage;
+    const onboarding = Boolean(input.onboarding);
+    const platformSubdomain = slug + '.' + this.config.value.PLATFORM_DOMAIN;
     const data = await this.dataSource.transaction(async (manager) => {
       const tenant = await manager.save(manager.create(Tenant, {
-        slug, name: input.name.trim().slice(0, 140), primaryDomain: null, status: 'trial', planId: plan.id, planCode: plan.code,
+        slug, name: input.name.trim().slice(0, 140), primaryDomain: platformSubdomain, status: onboarding ? 'onboarding' : 'trial',
+        planId: plan.id, planCode: plan.code, planInterval: input.interval ?? 'monthly',
+        publicLanguage, contentLanguage, dashboardLanguage: 'en',
         trialEndsAt: new Date(Date.now() + plan.trialDays * 24 * 3600 * 1000),
+        business: input.business ?? null,
+        onboardingStep: onboarding ? 2 : 10, onboardingCompleted: !onboarding,
         settings: {
-          siteNameTe: input.name, siteNameEn: input.name, language: input.language ?? 'te', theme: input.theme ?? 'classic',
+          siteNameTe: input.name, siteNameEn: input.name, language: publicLanguage, publicLanguage,
+          contentLanguage, dashboardLanguage: 'en', theme: input.theme ?? 'classic',
           primaryColor: '#b91c1c', accentColor: '#f59e0b', timezone: 'Asia/Kolkata', commentsEnabled: true,
           breakingExpiryHours: 6, epaperFreeDays: 3, analyticsGaId: null,
         },
@@ -73,7 +87,8 @@ export class ProvisioningService {
       }));
       const admin = await manager.save(manager.create(User, {
         tenantId: tenant.id, name: input.adminName.trim().slice(0, 100), email: input.adminEmail.toLowerCase(),
-        passwordHash, role: 'tenant_admin', isActive: true, preferences: {},
+        passwordHash, role: 'tenant_admin', isActive: true,
+        preferences: { dashboardLanguage: 'en' },
       }));
       const categories: Category[] = [];
       for (const seed of CATEGORY_SEEDS) {
@@ -113,25 +128,28 @@ export class ProvisioningService {
       for (const page of pages) {
         await manager.save(manager.create(StaticPage, { tenantId: tenant.id, ...page, isPublished: true }));
       }
-      const domain = slug + '.' + this.config.value.PLATFORM_DOMAIN;
+      const domain = platformSubdomain;
+      const certExpiry = new Date(Date.now() + 90 * 86400000);
       await manager.save(manager.create(TenantDomain, {
-        tenantId: tenant.id, domain, isPrimary: false, status: 'verified',
-        verificationToken: 'np-' + this.crypto.randomToken(16), lastCheckedAt: new Date(),
+        tenantId: tenant.id, domain, kind: 'platform', isPrimary: true, status: 'ssl_active', sslStatus: 'issued',
+        verificationToken: 'np-' + this.crypto.randomToken(16), lastCheckedAt: new Date(), dnsLastVerifiedAt: new Date(),
+        sslIssuedAt: new Date(), sslExpiresAt: certExpiry, activatedAt: new Date(),
+        expiresAt: new Date(Date.now() + 365 * 86400000),
       }));
       await manager.save(manager.create(TenantSubscription, {
-        tenantId: tenant.id, planCode: plan.code, provider: 'manual', status: 'trialing',
+        tenantId: tenant.id, planCode: plan.code, interval: input.interval ?? 'monthly', provider: 'manual', status: 'trialing',
         amount: 0, trialEndsAt: tenant.trialEndsAt, currentPeriodStart: new Date(), currentPeriodEnd: tenant.trialEndsAt,
-        metadata: { source: actorId ? 'super_admin' : 'self_serve' },
+        metadata: { source: actorId ? 'super_admin' : 'self_serve', onboarding },
       }));
       return { tenant, admin };
     });
     await this.mail.send({
       to: data.admin.email,
       subject: 'Your publication is ready',
-      text: 'Welcome to ' + input.name + '. Your newsroom is at https://' + slug + '.' + this.config.value.PLATFORM_DOMAIN + '. Sign in with ' + data.admin.email + ' and the password you chose.',
+      text: 'Welcome to ' + input.name + '. Your newsroom is at https://' + platformSubdomain + '. Sign in with ' + data.admin.email + ' and the password you chose. The newsroom dashboard opens in English; you can switch it to Telugu from the header.',
     });
-    await this.audit.record('tenant.provision', 'tenant', data.tenant.id, { slug, plan: plan.code, actorId });
-    return { tenant: data.tenant, admin: { id: data.admin.id, name: data.admin.name, email: data.admin.email }, plan, url: 'https://' + slug + '.' + this.config.value.PLATFORM_DOMAIN };
+    await this.audit.record('tenant.provision', 'tenant', data.tenant.id, { slug, plan: plan.code, actorId, onboarding });
+    return { tenant: data.tenant, admin: { id: data.admin.id, name: data.admin.name, email: data.admin.email }, plan, url: 'https://' + platformSubdomain, defaultDomain: platformSubdomain };
   }
 
   async trialDaysRemaining(tenant: Tenant): Promise<number> {

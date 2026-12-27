@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALL_ROLES, ARTICLE_STATUSES, COMMENT_STATUSES, PLAN_CODES } from './constants';
+import { ALL_ROLES, ARTICLE_STATUSES, COMMENT_STATUSES, DASHBOARD_LANGUAGES, PLAN_CODES, SUPPORTED_LOCALES } from './constants';
 import { isSafeHttpUrl, safeRedirectPath } from './url';
 
 const safeHttpUrlSchema = z.string().trim().max(2000).refine((v) => isSafeHttpUrl(v), 'Enter a valid http(s) URL');
@@ -58,12 +58,14 @@ export const articleSchema = z.object({
   slug: z.string().trim().max(180).optional(),
   summaryTe: z.string().trim().max(2000).optional().nullable(),
   summaryEn: z.string().trim().max(2000).optional().nullable(),
+  shortSummaryTe: z.string().trim().max(400).optional().nullable(),
   bodyTe: z.string().min(1),
   bodyEn: z.string().optional().nullable(),
   categoryId: z.string().uuid(),
   districtId: z.string().uuid().optional().nullable(),
   authorId: z.string().uuid().optional().nullable(),
   imageId: z.string().uuid().optional().nullable(),
+  mobileImageId: z.string().uuid().optional().nullable(),
   imageCaption: z.string().max(500).optional().nullable(),
   imageCredit: z.string().max(200).optional().nullable(),
   tags: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
@@ -76,6 +78,7 @@ export const articleSchema = z.object({
   canonicalUrl: z.string().trim().max(500).refine((v) => v === '' || isSafeHttpUrl(v), 'Enter a valid http(s) URL').optional().nullable(),
   allowComments: z.boolean().default(true),
   isPremium: z.boolean().default(false),
+  contentLanguage: z.enum(SUPPORTED_LOCALES).optional(),
 });
 
 export const spotNewsSchema = z.object({
@@ -112,14 +115,86 @@ export const commentSchema = z.object({
   honeypot: z.string().max(0).optional(),
 });
 
+const dashboardLanguageSchema = z.enum(['en', 'te']);
+const publicLanguageSchema = z.enum(SUPPORTED_LOCALES);
+
 export const domainSchema = z.object({
   domain: z
     .string()
     .trim()
     .toLowerCase()
-    .min(4)
-    .max(253)
-    .regex(/^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}$/),
+    .min(4, 'Enter a valid domain')
+    .max(253, 'Domain name is too long')
+    .regex(/^(?!-)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'Enter a valid domain, for example news.example.com'),
+  alias: z.boolean().optional(),
+});
+
+export const userPreferencesSchema = z.object({
+  dashboardLanguage: dashboardLanguageSchema.optional(),
+  readerLanguage: z.enum(SUPPORTED_LOCALES).optional(),
+  theme: z.enum(['light', 'dark', 'system']).optional(),
+});
+
+export const couponSchema = z.object({
+  code: z.string().trim().toUpperCase().min(3).max(40).regex(/^[A-Z0-9_-]+$/, 'Use letters, numbers, hyphen or underscore'),
+  description: z.string().trim().max(200).optional().nullable(),
+  percentOff: z.number().int().min(0).max(100).default(0),
+  amountOff: z.number().int().min(0).default(0),
+  appliesToPlan: z.enum(PLAN_CODES).optional().nullable(),
+  maxRedemptions: z.number().int().min(1).optional().nullable(),
+  startsAt: z.string().datetime().optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+  isActive: z.boolean().default(true),
+});
+
+export const subscriptionChangeSchema = z.object({
+  planCode: z.enum(PLAN_CODES),
+  interval: z.enum(['monthly', 'yearly']).default('monthly'),
+  months: z.number().int().min(1).max(36).optional(),
+  couponCode: z.string().trim().toUpperCase().max(40).optional(),
+  startTrial: z.boolean().optional(),
+  markPaid: z.boolean().optional().default(true),
+});
+
+export const onboardingStartSchema = z.object({
+  organization: z.string().trim().min(2).max(120),
+  slug: z.string().trim().toLowerCase().min(3).max(50).regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/),
+  legalName: z.string().trim().max(160).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  address: z.string().trim().max(300).optional().nullable(),
+  gstin: z.string().trim().max(20).optional().nullable(),
+  region: z.string().trim().max(80).default('Telangana'),
+  adminName: z.string().trim().min(2).max(100),
+  adminEmail: emailSchema,
+  password: passwordSchema,
+  planCode: z.enum(PLAN_CODES).default('starter'),
+  interval: z.enum(['monthly', 'yearly']).default('monthly'),
+  publicLanguage: z.enum(SUPPORTED_LOCALES).default('te'),
+  contentLanguage: z.enum(SUPPORTED_LOCALES).default('te'),
+  theme: z.string().trim().max(40).default('classic'),
+  domainMode: z.enum(['platform', 'custom']).default('platform'),
+  customDomain: z.string().trim().max(253).optional().nullable(),
+});
+
+export const onboardingBrandingSchema = z.object({
+  logoKey: z.string().max(500).optional().nullable(),
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  pwaShortName: z.string().trim().max(24).optional().nullable(),
+  siteName: z.string().trim().max(120).optional(),
+  tagline: z.string().trim().max(200).optional().nullable(),
+});
+
+export const platformSettingsSchema = z.object({
+  superAdminLanguage: z.enum(DASHBOARD_LANGUAGES.map((l) => l.code) as ['en', 'te']).optional(),
+  defaultDashboardLanguage: dashboardLanguageSchema.optional(),
+  defaultPublicLanguage: publicLanguageSchema.optional(),
+  defaultContentLanguage: publicLanguageSchema.optional(),
+  supportEmail: emailSchema.optional(),
+  domainAutoRenew: z.boolean().optional(),
+  invoicePrefix: z.string().trim().max(12).regex(/^[A-Z0-9-]+$/).optional(),
+  gstPercent: z.number().min(0).max(50).optional(),
+  sslRenewBeforeDays: z.number().int().min(1).max(90).optional(),
 });
 
 export const categorySchema = z.object({
@@ -173,6 +248,11 @@ export const settingsSchema = z.object({
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   theme: z.enum(['classic','modern','midnight']).optional(),
   language: z.enum(['te','en']).optional(),
+  publicLanguage: z.enum(['te','en']).optional(),
+  contentLanguage: z.enum(['te','en']).optional(),
+  dashboardLanguage: z.enum(['en','te']).optional(),
+  readerLanguage: z.enum(['te','en']).optional(),
+  extraStorageGb: z.number().int().min(0).max(1000).optional(),
   timezone: z.string().max(60).optional(),
   analyticsGaId: z.string().max(40).optional().nullable(),
   social: z.record(safeOptionalHttpUrlSchema).optional(),
@@ -192,6 +272,8 @@ export const brandingSchema = z.object({
   logoKey: z.string().max(500).optional().nullable(),
   logoDarkKey: z.string().max(500).optional().nullable(),
   faviconKey: z.string().max(500).optional().nullable(),
+  pwaIconKey: z.string().max(500).optional().nullable(),
+  pwaShortName: z.string().trim().max(24).optional().nullable(),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   theme: z.enum(['classic','modern','midnight']).optional(),
@@ -216,7 +298,11 @@ export const userUpdateSchema = z.object({
 export const planSchema = z.object({
   code: z.enum(PLAN_CODES),
   name: z.string().min(2).max(80),
+  description: z.string().max(500).optional().nullable(),
   priceMonthly: z.number().int().min(0),
+  priceYearly: z.number().int().min(0).default(0),
+  includesDomain: z.boolean().default(false),
+  features: z.array(z.string().max(120)).max(30).optional().nullable(),
   staffSeats: z.number().int().min(1),
   articlesPerMonth: z.number().int().min(10),
   storageGb: z.number().int().min(1),
@@ -225,6 +311,11 @@ export const planSchema = z.object({
   pushesPerMonth: z.number().int().min(0),
   whiteLabel: z.boolean(),
   trialDays: z.number().int().min(0).max(90),
+  graceDays: z.number().int().min(0).max(60).default(7),
+  extraStoragePrice: z.number().int().min(0).default(0),
+  domainRegistrationPrice: z.number().int().min(0).default(0),
+  domainRenewalPrice: z.number().int().min(0).default(0),
+  currency: z.string().length(3).default('INR'),
 });
 
 export const epaperEditionSchema = z.object({
@@ -324,6 +415,27 @@ export const gallerySchema = z.object({
   isPublished: z.boolean().default(false),
 });
 export const newsletterSchema = z.object({ email: emailSchema, name: z.string().max(80).optional() });
+export const mobilePrefsSchema = z.object({
+  language: z.enum(['te', 'en']).default('te'),
+  theme: z.enum(['light', 'dark', 'system']).default('light'),
+  viewMode: z.enum(['short', 'list']).default('short'),
+  state: z.string().trim().max(60).default(''),
+  district: z.string().trim().max(80).default(''),
+  area: z.string().trim().max(80).default(''),
+  categories: z.array(z.string().trim().max(80)).max(30).default([]),
+  breakingAlerts: z.boolean().default(false),
+  dailyDigest: z.boolean().default(false),
+  epaperAlerts: z.boolean().default(false),
+});
+export const readerPreferencesSchema = z.object({
+  language: z.enum(['te', 'en']).optional(),
+  districts: z.array(z.string().max(80)).max(40).optional(),
+  categories: z.array(z.string().max(80)).max(40).optional(),
+  breakingAlerts: z.boolean().optional(),
+  dailyDigest: z.boolean().optional(),
+  epaperAlerts: z.boolean().optional(),
+  mobile: mobilePrefsSchema.optional(),
+});
 export const preferenceSchema = z.object({ categoryIds: z.array(z.string().uuid()).max(30) });
 export const tipModerationSchema = z.object({ status: z.enum(['pending','reviewed','rejected']) });
 export const commentModerationSchema = z.object({ status: z.enum(COMMENT_STATUSES) });

@@ -47,13 +47,20 @@ export class PushService {
     if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) throw new BadRequestException('Invalid push endpoint');
     const p256dh = String(input.subscription?.keys?.p256dh ?? '');
     const auth = String(input.subscription?.keys?.auth ?? '');
-    if (!p256dh || !auth) throw new BadRequestException('Invalid subscription keys');
+    if (!p256dh || !auth || p256dh.length > 500 || auth.length > 200) throw new BadRequestException('Invalid subscription keys');
     const endpointHash = createHash('sha256').update(endpoint).digest('hex');
-    let record = await this.subscriptions.findOne({ where: { endpointHash } });
-    if (!record) record = this.subscriptions.create({ tenantId: this.tenantId, endpointHash, userId: input.userId ?? null, endpoint, p256dh, auth, isActive: true, failureCount: 0 });
+    // Subscriptions are tenant-scoped even though the endpoint hash column is
+    // globally unique; a hash already owned by another publication is rejected
+    // rather than silently reassigned.
+    let record = await this.subscriptions.findOne({ where: { endpointHash, tenantId: this.tenantId } });
+    if (!record) {
+      const foreign = await this.subscriptions.findOne({ where: { endpointHash } });
+      if (foreign && foreign.tenantId !== this.tenantId) throw new BadRequestException('Subscription belongs to another publication');
+      record = this.subscriptions.create({ tenantId: this.tenantId, endpointHash, userId: input.userId ?? null, endpoint, p256dh, auth, isActive: true, failureCount: 0 });
+    }
     record.endpoint = endpoint; record.p256dh = p256dh; record.auth = auth; record.isActive = true; record.failureCount = 0;
     if (input.userId) record.userId = input.userId;
-    if (Array.isArray(input.topics)) record.topics = input.topics.map((t) => String(t).slice(0, 40)).slice(0, 20);
+    if (Array.isArray(input.topics)) record.topics = input.topics.map((t) => String(t).slice(0, 40)).filter(Boolean).slice(0, 20);
     await this.subscriptions.save(record);
     return { ok: true };
   }
@@ -98,10 +105,23 @@ export class PushService {
     campaign.status = 'sending';
     await this.campaigns.save(campaign);
     const rows = await this.subscriptions.find({ where: { tenantId: this.tenantId, isActive: true }, take: 5000 });
+    const breaking = Array.isArray(campaign.topics) && campaign.topics.includes('breaking');
+    const payload = {
+      title: campaign.title,
+      body: campaign.body,
+      url: campaign.url,
+      campaignId: campaign.id,
+      tag: 'tn-campaign-' + campaign.id,
+      icon: '/api/public/pwa-icon/192',
+      badge: '/api/public/pwa-icon/64',
+      breaking,
+      requireInteraction: breaking,
+      data: { url: campaign.url, campaignId: campaign.id },
+    };
     let sent = 0; let failed = 0;
     for (const row of rows) {
       try {
-        await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify({ title: campaign.title, body: campaign.body, url: campaign.url, campaignId: campaign.id }), { TTL: 3600, urgency: 'normal' });
+        await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: breaking ? 'high' : 'normal' });
         sent++; row.failureCount = 0; row.lastSuccessAt = new Date();
         await this.deliveries.save(this.deliveries.create({ tenantId: this.tenantId, campaignId: campaign.id, subscriptionId: row.id, status: 'sent' }));
       } catch (error) {
@@ -117,6 +137,22 @@ export class PushService {
     await this.campaigns.save(campaign);
     await this.audit.record('push.send', 'push_campaign', campaign.id, { sent, failed });
     return campaign;
+  }
+
+  /**
+   * Creates and delivers a push notification for a newly published article.
+   * No-op when the publication has no active subscribers.
+   */
+  async notifyArticle(input: { articleId: string; titleTe: string; shortSummaryTe?: string | null; summaryTe?: string | null; url: string; isBreaking: boolean }): Promise<{ campaignId: string; sent: number } | null> {
+    const active = await this.subscriptions.count({ where: { tenantId: this.tenantId, isActive: true } });
+    if (!active) return null;
+    const raw = String(input.shortSummaryTe ?? input.summaryTe ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const body = (raw || input.titleTe).slice(0, 300);
+    const title = input.titleTe.trim().slice(0, 160) || 'Breaking news';
+    const safeUrl = /^\/(?!\/)/.test(input.url) ? input.url.slice(0, 500) : '/';
+    const campaign = await this.createCampaign({ title, body, url: safeUrl, topics: input.isBreaking ? ['breaking'] : ['news'] });
+    const result = await this.send(campaign.id);
+    return { campaignId: campaign.id, sent: result.sentCount };
   }
 
   async subscribeUser(userId: string | null): Promise<{ ok: boolean }> { return { ok: Boolean(userId) }; }

@@ -4,7 +4,7 @@ import { SuperadminShell } from '@/components/superadmin/superadmin-shell';
 import { SessionRefresher } from '@/components/session-refresher';
 import { defaultLanding, hasAnySessionCookie, loginRedirectUrl, requestedPath, serverCurrentUser } from '@/lib/server-auth';
 
-export const metadata: Metadata = { title: { default: 'ప్లాట్‌ఫారమ్ నిర్వహణ', template: '%s | ప్లాట్‌ఫారమ్' }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: 'Platform Console', template: '%s | Spot News Platform' }, robots: { index: false, follow: false } };
 
 export default async function SuperadminLayout({ children }: { children: React.ReactNode }) {
   if (!hasAnySessionCookie()) redirect(loginRedirectUrl());

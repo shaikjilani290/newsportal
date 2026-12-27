@@ -1,14 +1,24 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Radio, Smartphone, TrendingUp } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { getConfig, serverApi, tenantContext } from '@/lib/server-api';
-import type { HomePayload, ArticleSummary } from '@/lib/types';
-import { HeroStory, ArticleCard, CategoryPill } from '@/components/article-card';
+import type { HomePayload, ArticleSummary, Paginated } from '@/lib/types';
 import { BreakingTicker } from '@/components/breaking-ticker';
-import { SectionHeading } from '@/components/section-heading';
-import { NewsletterBox } from '@/components/newsletter';
 import { PlatformLanding } from '@/components/platform-landing';
-import { articleHref, timeAgo } from '@/lib/format';
+import { MobileHome } from '@/components/mobile/mobile-home';
+import { LocationSelect } from '@/components/location-select';
+import { StoryImage } from '@/components/story-image';
+import {
+  AroundLocation,
+  CategorySplitSection,
+  EditorialSectionHeader,
+  EditorialStoryCard,
+  LatestNewsFeed,
+} from '@/components/editorial-sections';
+import { PhotoGalleryStrip } from '@/components/photo-gallery-strip';
+import { ReaderSidebar } from '@/components/reader-sidebar';
+import { LangText, TimeAgo } from '@/components/lang-text';
+import { articleHref } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,134 +33,233 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function CompactList({ items, numbered = false }: { items: ArticleSummary[]; numbered?: boolean }) {
-  return (
-    <div className="divide-y divide-line">
-      {items.map((article, i) => (
-        <Link key={article.id} href={articleHref(article)} className="group flex gap-3 py-3 first:pt-0 last:pb-0">
-          {numbered ? <span className="w-6 shrink-0 text-xl font-black text-line">{String(i + 1).padStart(2, '0')}</span> : null}
-          <div className="min-w-0">
-            <CategoryPill article={article} />
-            <h3 className="mt-0.5 line-clamp-2 text-[15px] font-bold leading-6 headline-link">{article.titleTe}</h3>
-            <p className="mt-1 text-[11px] text-muted">{timeAgo(article.publishedAt)}</p>
-          </div>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 export default async function HomePage() {
   const tenant = await tenantContext();
   if (tenant.isPlatform) return <PlatformLanding />;
-  const [config, home] = await Promise.all([getConfig(), serverApi<HomePayload>('/public/home')]);
+  const [config, home, feedPage1, feedPage2] = await Promise.all([
+    getConfig(),
+    serverApi<HomePayload>('/public/home'),
+    serverApi<Paginated<ArticleSummary>>('/public/articles?pageSize=50&page=1'),
+    serverApi<Paginated<ArticleSummary>>('/public/articles?pageSize=50&page=2'),
+  ]);
   if (!config || !home) {
     return <div className="container-shell py-24 text-center"><h1 className="text-3xl font-black">ప్రచురణ కనుగొనబడలేదు</h1><p className="mt-2 text-muted">ఈ చిరునామా ఏ ప్రచురణకు చెందినది కాదు.</p></div>;
   }
-  const lead = home.latest[0];
-  const side = home.latest.slice(1, 5);
-  const fresh = home.latest.slice(4, 8);
+
+  const dedupe = (articles: ArticleSummary[]) => {
+    const seen = new Set<string>();
+    const out: ArticleSummary[] = [];
+    for (const article of articles) {
+      if (!seen.has(article.id)) { seen.add(article.id); out.push(article); }
+    }
+    return out;
+  };
+
+  // Editorial column assignment: every story is rendered once on the page.
+  const pool: ArticleSummary[] = dedupe([
+    ...home.latest,
+    ...home.popular,
+    ...home.blocks.flatMap((b) => b.articles),
+  ]);
+  const used = new Set<string>();
+  const pick = (
+    count: number,
+    filter: (article: ArticleSummary) => boolean = () => true,
+    source: ArticleSummary[] = pool,
+  ) => {
+    const out: ArticleSummary[] = [];
+    for (const article of source) {
+      if (out.length >= count) break;
+      if (used.has(article.id) || !filter(article)) continue;
+      out.push(article);
+      used.add(article.id);
+    }
+    return out;
+  };
+
+  const lead = pick(1)[0] ?? null;
+  const districtStories = pick(3, (article) => Boolean(article.district));
+  const around = districtStories.length < 3 ? [...districtStories, ...pick(3 - districtStories.length)] : districtStories;
+  const side = pick(2);
+  const brief = pick(3);
+
+  // Below-the-fold sections draw from the full published feed (paged at the
+  // API cap of 50), skipping anything already rendered above.
+  const feed = dedupe([...(feedPage1?.items ?? []), ...(feedPage2?.items ?? [])]);
+  const source = feed.length >= 12 ? feed : pool;
+  const cat = (slug: string) => (article: ArticleSummary) => article.category?.slug === slug;
+
+  const politics = pick(5, cat('politics'), source);
+  const cinema = pick(4, cat('cinema'), source);
+  const sports = pick(4, cat('sports'), source);
+  const business = pick(4, cat('business'), source);
+  const technology = pick(4, cat('technology'), source);
+  const telangana = pick(4, cat('telangana'), source);
+  const andhra = pick(4, cat('andhra-pradesh'), source);
+
+  const galleryPool = dedupe([...home.photos, ...source.filter(cat('photo-gallery'))]);
+  const gallery = pick(Math.min(galleryPool.length, 6), () => true, galleryPool);
+  const latestRows = pick(7, () => true, source);
+  const popularRows = pick(3, () => true, dedupe([...home.popular, ...[...source].sort((a, b) => b.views - a.views)]));
+
+  const categoryMap = Object.fromEntries(config.categories.map((c) => [c.slug, c.nameTe]));
+
   return (
     <div>
-      <BreakingTicker items={home.breaking} />
-      <div className="container-shell py-5 md:py-7">
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-          <div>
+      <div className="md:hidden"><MobileHome categoryMap={categoryMap} /></div>
+      <div className="hidden md:block">
+        <BreakingTicker items={home.breaking} />
+
+        <div className="editorial-shell pb-4 pt-6 md:pt-7">
+          <div className="ed-grid">
+            {/* Left: featured hero */}
             {lead ? (
-              <div className="grid gap-5 md:grid-cols-[1.55fr_1fr]">
-                <HeroStory article={lead} />
-                <div className="rounded-lg border border-line bg-white p-4">
-                  <div className="mb-2 flex items-center justify-between border-b border-line pb-2">
-                    <h2 className="text-sm font-black uppercase tracking-wider text-brand">తాజా అప్‌డేట్లు</h2>
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+              <article className="min-w-0">
+                <Link href={articleHref(lead)} className="ed-hero-link group block">
+                  <div className="ed-hero-media">
+                    <StoryImage article={lead} eager className="h-full w-full object-cover" />
+                    <div className="ed-hero-scrim" />
+                    <div className="absolute inset-x-0 bottom-0 p-5 md:p-6 lg:p-7">
+                      <span className="ed-hero-rule" aria-hidden="true" />
+                      <h1 className="ed-hero-title mt-3 line-clamp-3 text-[clamp(44px,3.6vw,70px)]"><LangText te={lead.titleTe} en={lead.titleEn} /></h1>
+                      {lead.summaryTe || lead.summaryEn ? <p className="ed-hero-desc mt-3 line-clamp-2 text-[clamp(14px,0.9vw,17px)]"><LangText te={lead.summaryTe ?? ''} en={lead.summaryEn} /></p> : null}
+                    </div>
                   </div>
-                  <CompactList items={side} />
-                </div>
-              </div>
-            ) : null}
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-              {fresh.map((a) => <ArticleCard key={a.id} article={a} showSummary={false} />)}
-            </div>
-          </div>
-          <aside className="space-y-5">
-            <div className="rounded-lg border border-line bg-white p-4">
-              <div className="mb-3 flex items-center gap-2 border-b border-line pb-2 text-brand"><TrendingUp size={17} /><h2 className="text-sm font-black uppercase tracking-wider">అత్యధికంగా చదివినవి</h2></div>
-              <CompactList items={home.popular.slice(0, 6)} numbered />
-            </div>
-            <NewsletterBox enabled={config.tenant.settings.newsletterEnabled !== false} />
-            <Link href="/epaper" className="group block overflow-hidden rounded-lg border border-line bg-[#1b1712] p-5 text-white">
-              <div className="flex items-center justify-between"><BookOpen className="text-amber-300" /><ArrowRight className="transition group-hover:translate-x-1" /></div>
-              <h3 className="mt-4 text-2xl font-black">ఈ-పేపర్</h3>
-              <p className="mt-1 text-sm text-white/60">పూర్తి పేపర్, పేజీల వారీగా చదవండి.</p>
-            </Link>
-            <Link href="/spot-news" className="group flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-red-600 text-white"><Radio size={18} /></span>
-              <div><p className="font-bold text-red-800">స్పాట్ న్యూస్</p><p className="text-xs text-red-700/70">క్షణికాంశాలు, నేరుగా మీ చేతికి</p></div>
-            </Link>
-          </aside>
-        </div>
-      </div>
-
-      {home.blocks.map((block) => (
-        <section key={block.id} className="container-shell py-6">
-          <SectionHeading title={block.titleTe} titleEn={block.titleEn} href={'/category/' + block.category.slug} color={block.category.color} />
-          <div className="grid gap-5 md:grid-cols-[1.3fr_1fr]">
-            {block.articles[0] ? <ArticleCard article={block.articles[0]} size="lg" /> : null}
-            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-              {block.articles.slice(1, 5).map((a) => <ArticleCard key={a.id} article={a} size="sm" />)}
-            </div>
-          </div>
-        </section>
-      ))}
-
-      {home.photos.length ? (
-        <section className="mt-4 bg-[#17140f] py-10 text-white">
-          <div className="container-shell">
-            <div className="mb-5 flex items-end justify-between border-b border-white/15 pb-3">
-              <h2 className="text-2xl font-black">ఫొటోల్లో</h2>
-              <Link href="/category/photo-gallery" className="text-xs text-white/60 hover:text-amber-300">అన్ని ఫొటోలు →</Link>
-            </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {home.photos.slice(0, 4).map((a) => (
-                <Link key={a.id} href={articleHref(a)} className="group relative aspect-[4/3] overflow-hidden rounded-md bg-white/10">
-                  {a.imageUrl ? <img src={a.image?.url ?? a.imageUrl} alt={a.titleTe} className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105" loading="lazy" /> : null}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" />
-                  <h3 className="absolute bottom-0 line-clamp-3 p-3 text-sm font-bold leading-5">{a.titleTe}</h3>
                 </Link>
+              </article>
+            ) : null}
+
+            {/* Middle: exactly two stacked supporting stories */}
+            <div className="ed-supporting">
+              {side.map((article) => (
+                <article key={article.id} className="ed-supporting-story">
+                  <Link href={articleHref(article)} className="ed-story-link group">
+                    <div className="ed-story-media">
+                      <StoryImage article={article} className="h-full w-full object-cover" />
+                    </div>
+                    <h2 className="ed-story-title mt-2.5 line-clamp-2 text-[clamp(22px,1.35vw,30px)]"><LangText te={article.titleTe} en={article.titleEn} /></h2>
+                    {article.summaryTe || article.summaryEn ? <p className="ed-story-desc mt-1.5 line-clamp-2 text-[clamp(14px,0.9vw,17px)]"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
+                    <p className="ed-story-time mt-1.5 text-[clamp(12px,0.75vw,14px)]"><TimeAgo value={article.publishedAt} /></p>
+                  </Link>
+                </article>
               ))}
             </div>
-          </div>
-        </section>
-      ) : null}
 
-      <div className="container-shell grid gap-6 py-10 md:grid-cols-[1fr_340px]">
-        <section>
-          <SectionHeading title="ఇతర ముఖ్య వార్తలు" titleEn="More news" href="/search" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {home.latest.slice(2, 8).map((a) => <ArticleCard key={a.id} article={a} />)}
+            {/* Right: The Brief */}
+            <aside className="ed-brief">
+              <h2 className="ed-section-title text-[clamp(30px,2.1vw,44px)]">The Brief</h2>
+              <div className="mt-4">
+                {brief.map((article) => (
+                  <article key={article.id} className="ed-brief-item">
+                    <Link href={articleHref(article)} className="group block">
+                      <h3 className="ed-brief-title line-clamp-2 text-[clamp(20px,1.2vw,26px)]"><LangText te={article.titleTe} en={article.titleEn} /></h3>
+                      {article.summaryTe || article.summaryEn ? <p className="ed-brief-desc mt-1.5 line-clamp-2 text-[clamp(14px,0.9vw,17px)]"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
+                      <p className="ed-story-time mt-1.5 text-[clamp(12px,0.75vw,14px)]"><TimeAgo value={article.publishedAt} /></p>
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            </aside>
+          </div>
+
+          {/* Around You — three equal landscape stories with location detail */}
+          <section className="mt-6 border-t border-[#ddd5c6] pt-4">
+            <EditorialSectionHeader
+              title="Around You"
+              dash={false}
+              right={
+                <Link href="/spot-news" className="ed-pulse-btn">
+                  Read in Pulse <ArrowRight size={15} />
+                </Link>
+              }
+            >
+              <AroundLocation>
+                <LocationSelect districts={config.districts} />
+              </AroundLocation>
+            </EditorialSectionHeader>
+            <div className="es-around-grid">
+              {around.map((article) => (
+                <article key={article.id} className="min-w-0">
+                  <Link href={articleHref(article)} className="es-around-link group block">
+                    <div className="es-around-media">
+                      <StoryImage article={article} className="h-full w-full object-cover" />
+                    </div>
+                    <h3 className="es-around-title mt-3 line-clamp-3"><LangText te={article.titleTe} en={article.titleEn} /></h3>
+                    {article.summaryTe || article.summaryEn ? <p className="es-around-desc mt-2 line-clamp-2"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
+                    <p className="es-time mt-2">
+                      {article.district?.name ? `${article.district.name} · ` : ''}
+                      <TimeAgo value={article.publishedAt} />
+                    </p>
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Politics — two image-led stories + a column of compact stories */}
+        {politics.length ? (
+          <section className="editorial-shell es-sec">
+            <EditorialSectionHeader title="Politics" href="/category/politics" />
+            <div className="es-cols">
+              {politics[0] ? <EditorialStoryCard article={politics[0]} /> : null}
+              {politics[1] ? <EditorialStoryCard article={politics[1]} /> : null}
+              {politics.length > 2 ? (
+                <div className="es-stack">
+                  {politics.slice(2).map((article) => (
+                    <EditorialStoryCard key={article.id} article={article} variant="compact" />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Cinema | Sports */}
+        {cinema.length || sports.length ? (
+          <section className="editorial-shell es-sec">
+            <div className="es-pair">
+              <CategorySplitSection title="Cinema" href="/category/cinema" articles={cinema} />
+              <CategorySplitSection title="Sports" href="/category/sports" articles={sports} />
+            </div>
+          </section>
+        ) : null}
+
+        {/* Business | Technology */}
+        {business.length || technology.length ? (
+          <section className="editorial-shell es-sec">
+            <div className="es-pair">
+              <CategorySplitSection title="Business" href="/category/business" articles={business} />
+              <CategorySplitSection title="Technology" href="/category/technology" articles={technology} />
+            </div>
+          </section>
+        ) : null}
+
+        {/* Telangana | Andhra Pradesh */}
+        {telangana.length || andhra.length ? (
+          <section className="editorial-shell es-sec">
+            <div className="es-pair">
+              <CategorySplitSection title="Telangana" href="/category/telangana" articles={telangana} />
+              <CategorySplitSection title="Andhra Pradesh" href="/category/andhra-pradesh" articles={andhra} />
+            </div>
+          </section>
+        ) : null}
+
+        {/* In Pictures — dark gallery strip with nav controls */}
+        <PhotoGalleryStrip items={gallery} />
+
+        {/* Latest news (~70%) + reader services sidebar (~30%) */}
+        <section className="editorial-shell es-sec pb-12">
+          <div className="es-latest-grid">
+            <LatestNewsFeed articles={latestRows} />
+            <ReaderSidebar
+              popular={popularRows}
+              epaper={home.epaper}
+              categories={config.categories}
+              newsletterEnabled={config.tenant.settings.newsletterEnabled !== false}
+            />
           </div>
         </section>
-        <aside className="space-y-5">
-          {home.epaper ? (
-            <div className="rounded-lg border border-line bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted">నేటి ఈ-పేపర్</p>
-              <h3 className="mt-2 text-lg font-bold">{home.epaper.editionName}</h3>
-              <p className="text-xs text-muted">{home.epaper.publishDate}</p>
-              <Link href={'/epaper/' + home.epaper.id} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-brand">చదవండి <ArrowRight size={14} /></Link>
-            </div>
-          ) : null}
-          <div className="rounded-lg border border-line bg-[#f5efe3] p-5">
-            <Smartphone className="text-brand" size={22} />
-            <h3 className="mt-2 text-lg font-bold">యాప్‌లా ఇన్‌స్టాల్ చేసుకోండి</h3>
-            <p className="mt-1 text-sm text-muted">మొబైల్ బ్రౌజర్ మెనూలో “Add to Home screen” ఎంచుకోండి. ఆఫ్‌లైన్‌లోనూ ముఖ్యాంశాలు చదవవచ్చు.</p>
-          </div>
-          <div className="rounded-lg border border-line bg-white p-5">
-            <h3 className="font-bold">మీ జిల్లా</h3>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {config.districts.slice(0, 12).map((d) => <Link key={d.id} href={'/district/' + d.slug} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-brand hover:text-brand">{d.name}</Link>)}
-            </div>
-          </div>
-        </aside>
       </div>
     </div>
   );

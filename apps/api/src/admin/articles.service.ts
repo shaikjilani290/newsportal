@@ -11,6 +11,7 @@ import { AuditService } from '../common/services/audit.service';
 import { sanitizeRichText } from '../common/utils/sanitize';
 import { AdminCommonService } from './admin-common.service';
 import { RevalidateService } from './revalidate.service';
+import { PushService } from '../push/push.service';
 
 function cleanBody(html: string): string {
   return sanitizeRichText(html);
@@ -30,6 +31,7 @@ export class ArticlesService {
     private readonly audit: AuditService,
     private readonly common: AdminCommonService,
     private readonly revalidate: RevalidateService,
+    private readonly push: PushService,
     @InjectRepository(Article) private readonly articles: Repository<Article>,
     @InjectRepository(ArticleTag) private readonly articleTags: Repository<ArticleTag>,
     @InjectRepository(ArticleRevision) private readonly revisions: Repository<ArticleRevision>,
@@ -41,7 +43,26 @@ export class ArticlesService {
 
   private get tenantId(): string { return this.context.getOrThrow().tenantId as string; }
   private get role(): UserRole { return (this.context.currentUser().role ?? 'reporter') as UserRole; }
-  private get userId(): string { return this.userId ?? ''; }
+  private get userId(): string { return this.context.currentUser().id ?? ''; }
+
+  private async notifyPublished(article: Article): Promise<void> {
+    if (!article.sendPush || article.status !== 'published') return;
+    try {
+      const category = await this.categories.findOne({ where: { id: article.categoryId, tenantId: this.tenantId } });
+      const url = '/telugu-news/' + (category?.slug ?? 'news') + '/' + article.slug + '-' + article.id;
+      await this.push.notifyArticle({
+        articleId: article.id, titleTe: article.titleTe,
+        shortSummaryTe: article.shortSummaryTe, summaryTe: article.summaryTe,
+        url, isBreaking: article.isBreaking,
+      });
+    } catch {
+      // Push delivery is best-effort and must never roll back a publication.
+    }
+  }
+
+  private mediaPublicUrl(key: string | null | undefined): string | null {
+    return key ? '/api/media/' + key : null;
+  }
 
   private async assertCategory(id: string): Promise<void> {
     if (!(await this.categories.findOne({ where: { id, tenantId: this.tenantId } }))) throw new BadRequestException('Category not found');
@@ -53,6 +74,10 @@ export class ArticlesService {
 
   private async assertImage(id?: string | null): Promise<void> {
     if (id && !(await this.media.findOne({ where: { id, tenantId: this.tenantId } }))) throw new BadRequestException('Image not found');
+  }
+
+  private async assertMobileImage(id?: string | null): Promise<void> {
+    if (id && !(await this.media.findOne({ where: { id, tenantId: this.tenantId } }))) throw new BadRequestException('Mobile cover image not found');
   }
 
   private async assertAuthor(id: string): Promise<User> {
@@ -85,7 +110,7 @@ export class ArticlesService {
         views: article.views, authorId: article.authorId,
         categoryName: raw[index]?.category_name ?? null, categorySlug: raw[index]?.category_slug ?? null,
         authorName: raw[index]?.author_name ?? null,
-        imageUrl: raw[index]?.image_key ? null : null,
+        imageUrl: raw[index]?.image_key ? this.mediaPublicUrl(String(raw[index].image_key)) : null,
       })),
       total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)),
     };
@@ -94,14 +119,15 @@ export class ArticlesService {
   async get(id: string) {
     const article = await this.articles.findOne({ where: { id, tenantId: this.tenantId } });
     if (!article) throw new NotFoundException('Article not found');
-    const [category, district, media, tagRows, revisions] = await Promise.all([
+    const [category, district, media, mobileImage, tagRows, revisions] = await Promise.all([
       this.categories.findOne({ where: { id: article.categoryId, tenantId: this.tenantId } }),
       article.districtId ? this.districts.findOne({ where: { id: article.districtId, tenantId: this.tenantId } }) : null,
       article.imageId ? this.media.findOne({ where: { id: article.imageId, tenantId: this.tenantId } }) : null,
+      article.mobileImageId ? this.media.findOne({ where: { id: article.mobileImageId, tenantId: this.tenantId } }) : null,
       this.dataSource.query('SELECT t.id, t.name, t.slug FROM article_tags at JOIN tags t ON t.id = at.tag_id WHERE at.tenant_id = ? AND at.article_id = ?', [this.tenantId, article.id]),
       this.revisions.find({ where: { tenantId: this.tenantId, articleId: article.id }, order: { revision: 'DESC' }, take: 20 }),
     ]);
-    return { ...article, category, district, image: media, tags: tagRows, revisions: revisions.map((r) => ({ id: r.id, revision: r.revision, createdAt: r.createdAt, createdBy: r.createdBy })) };
+    return { ...article, category, district, image: media, mobileImage, tags: tagRows, revisions: revisions.map((r) => ({ id: r.id, revision: r.revision, createdAt: r.createdAt, createdBy: r.createdBy })) };
   }
 
   private async syncTags(articleId: string, names: string[]): Promise<void> {
@@ -126,7 +152,7 @@ export class ArticlesService {
   async create(input: z.infer<typeof articleSchema>) {
     const data = articleSchema.parse(input);
     if (data.status === 'published' && !['tenant_admin', 'editor', 'sub_editor'].includes(this.role)) throw new ForbiddenException('You can submit for review but cannot publish');
-    await Promise.all([this.assertCategory(data.categoryId), this.assertDistrict(data.districtId), this.assertImage(data.imageId)]);
+    await Promise.all([this.assertCategory(data.categoryId), this.assertDistrict(data.districtId), this.assertImage(data.imageId), this.assertMobileImage(data.mobileImageId)]);
     const authorId = data.authorId ?? this.userId;
     const author = await this.assertAuthor(authorId);
     if (this.role === 'reporter' && authorId !== this.userId) throw new ForbiddenException('Reporters can only author their own stories');
@@ -137,19 +163,22 @@ export class ArticlesService {
     const article = await this.articles.save(this.articles.create({
       tenantId: this.tenantId, titleTe: data.titleTe, titleEn: data.titleEn ?? null, slug,
       summaryTe: data.summaryTe ?? null, summaryEn: data.summaryEn ?? null,
+      shortSummaryTe: data.shortSummaryTe ?? null,
       bodyTe: cleanBody(data.bodyTe), bodyEn: data.bodyEn ? cleanBody(data.bodyEn) : null,
       categoryId: data.categoryId, districtId: data.districtId ?? null, authorId,
-      imageId: data.imageId ?? null, imageCaption: data.imageCaption ?? null, imageCredit: data.imageCredit ?? null,
+      imageId: data.imageId ?? null, mobileImageId: data.mobileImageId ?? null, imageCaption: data.imageCaption ?? null, imageCredit: data.imageCredit ?? null,
       status, isBreaking: data.isBreaking, sendPush: data.sendPush,
       publishedAt: status === 'published' ? (publishedAt ?? new Date()) : null,
       scheduledAt: status === 'scheduled' ? publishedAt : null,
       seoTitle: data.seoTitle ?? null, seoDescription: data.seoDescription ?? null, canonicalUrl: data.canonicalUrl ?? null,
       allowComments: data.allowComments, isPremium: data.isPremium, readingMinutes: readingMinutes(data.bodyTe),
       source: null, createdBy: this.userId, updatedBy: this.userId, revision: 1,
+      contentLanguage: data.contentLanguage ?? 'te',
     }));
     await this.syncTags(article.id, data.tags);
     await this.audit.record('article.create', 'article', article.id, { status: article.status, author: author.name });
     await this.revalidate.tags(['articles', 'article:' + article.id, 'category:' + data.categoryId, 'home']);
+    await this.notifyPublished(article);
     return this.get(article.id);
   }
 
@@ -157,9 +186,10 @@ export class ArticlesService {
     const data = articleSchema.parse(input);
     const article = await this.articles.findOne({ where: { id, tenantId: this.tenantId } });
     if (!article) throw new NotFoundException('Article not found');
+    const wasPublished = article.status === 'published';
     if (this.role === 'reporter' && article.authorId !== this.userId) throw new ForbiddenException('You can only edit your own stories');
     if (article.status === 'published' && !['tenant_admin', 'editor', 'sub_editor'].includes(this.role)) throw new ForbiddenException('Only editors can update published stories');
-    await Promise.all([this.assertCategory(data.categoryId), this.assertDistrict(data.districtId), this.assertImage(data.imageId)]);
+    await Promise.all([this.assertCategory(data.categoryId), this.assertDistrict(data.districtId), this.assertImage(data.imageId), this.assertMobileImage(data.mobileImageId)]);
     if (data.authorId) await this.assertAuthor(data.authorId);
     await this.saveRevision(article);
     const nextPublished = data.publishedAt ? new Date(data.publishedAt) : article.publishedAt;
@@ -171,12 +201,14 @@ export class ArticlesService {
     article.slug = await this.common.uniqueArticleSlug(data.titleTe, data.slug || article.slug, article.id);
     article.summaryTe = data.summaryTe ?? null;
     article.summaryEn = data.summaryEn ?? null;
+    article.shortSummaryTe = data.shortSummaryTe ?? null;
     article.bodyTe = cleanBody(data.bodyTe);
     article.bodyEn = data.bodyEn ? cleanBody(data.bodyEn) : null;
     article.categoryId = data.categoryId;
     article.districtId = data.districtId ?? null;
     article.authorId = data.authorId ?? article.authorId;
     article.imageId = data.imageId ?? null;
+    article.mobileImageId = data.mobileImageId ?? null;
     article.imageCaption = data.imageCaption ?? null;
     article.imageCredit = data.imageCredit ?? null;
     article.status = status;
@@ -189,6 +221,7 @@ export class ArticlesService {
     article.canonicalUrl = data.canonicalUrl ?? null;
     article.allowComments = data.allowComments;
     article.isPremium = data.isPremium;
+    if (data.contentLanguage) article.contentLanguage = data.contentLanguage;
     article.readingMinutes = readingMinutes(data.bodyTe);
     article.updatedBy = this.userId;
     article.revision += 1;
@@ -196,6 +229,10 @@ export class ArticlesService {
     await this.syncTags(article.id, data.tags);
     await this.audit.record('article.update', 'article', article.id, { status: article.status });
     await this.revalidate.tags(['articles', 'article:' + article.id, 'category:' + article.categoryId, 'home']);
+    if (!wasPublished && article.status === 'published') {
+      await this.notifyPublished(article);
+      if (article.sendPush) { article.sendPush = false; await this.articles.save(article); }
+    }
     return this.get(article.id);
   }
 
@@ -210,6 +247,11 @@ export class ArticlesService {
     await this.articles.save(article);
     await this.audit.record('article.publish', 'article', article.id, {});
     await this.revalidate.tags(['articles', 'article:' + article.id, 'category:' + article.categoryId, 'home']);
+    if (article.sendPush) {
+      await this.notifyPublished({ ...article, status: 'published' } as Article);
+      article.sendPush = false;
+      await this.articles.save(article);
+    }
     return { ok: true };
   }
 

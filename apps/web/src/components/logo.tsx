@@ -6,10 +6,10 @@ export function Logo({ branding, settings, compact = false }: { branding: Brandi
   const tagline = branding.taglineTe || settings.aboutTe || '';
   return (
     <Link href="/" className="inline-flex flex-col items-start leading-none focus-ring" aria-label={name}>
-      <span className={compact ? 'text-2xl font-black tracking-tight' : 'text-4xl md:text-5xl font-black tracking-tight'} style={{ fontFamily: '"Noto Serif Telugu", Georgia, serif', color: 'var(--brand)' }}>
+      <span className={(compact ? 'text-2xl font-black tracking-tight' : 'logo-title text-4xl md:text-5xl font-black tracking-tight')} style={{ fontFamily: '"Noto Serif Telugu", Georgia, serif', color: 'var(--brand)' }}>
         {name}
       </span>
-      {!compact && tagline ? <span className="mt-2 text-[11px] md:text-xs uppercase tracking-[0.18em] text-muted">{tagline}</span> : null}
+      {!compact && tagline ? <span className="logo-tagline mt-2 text-[11px] md:text-xs uppercase tracking-[0.18em] text-muted">{tagline}</span> : null}
     </Link>
   );
 }

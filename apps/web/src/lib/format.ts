@@ -1,8 +1,8 @@
 import { formatDistanceToNowStrict, format } from 'date-fns';
-import { te } from 'date-fns/locale';
+import { te, enUS } from 'date-fns/locale';
 
-export function timeAgo(value: string | Date): string {
-  try { return formatDistanceToNowStrict(new Date(value), { addSuffix: true, locale: te }); } catch { return ''; }
+export function timeAgo(value: string | Date, lang: 'te' | 'en' = 'te'): string {
+  try { return formatDistanceToNowStrict(new Date(value), { addSuffix: true, locale: lang === 'en' ? enUS : te }); } catch { return ''; }
 }
 export function dateLabel(value: string | Date): string {
   try { return format(new Date(value), 'd MMM yyyy, h:mm a', { locale: te }); } catch { return ''; }

@@ -195,7 +195,9 @@ async function main(): Promise<void> {
   const plans = new Map<string, Plan>();
   for (const seed of PLAN_SEEDS) {
     let plan = await ds.getRepository(Plan).findOne({ where: { code: seed.code } });
-    if (!plan) plan = await ds.getRepository(Plan).save(ds.getRepository(Plan).create({ ...seed, isActive: true }));
+    if (!plan) plan = ds.getRepository(Plan).create({ isActive: true });
+    Object.assign(plan, { ...seed, features: [...seed.features], isActive: plan.isActive !== false });
+    plan = await ds.getRepository(Plan).save(plan);
     plans.set(seed.code, plan);
   }
   const growth = plans.get('growth') as Plan;
@@ -216,7 +218,9 @@ async function main(): Promise<void> {
   let tenant = await ds.getRepository(Tenant).findOne({ where: { slug: 'demo' }, withDeleted: true });
   if (!tenant) {
     tenant = await ds.getRepository(Tenant).save(ds.getRepository(Tenant).create({
-      slug: 'demo', name: 'డెమో వార్త', primaryDomain: null, status: 'active', planId: growth.id, planCode: growth.code,
+      slug: 'demo', name: 'డెమో వార్త', primaryDomain: 'demo.' + env.PLATFORM_DOMAIN, status: 'active', planId: growth.id, planCode: growth.code,
+      planInterval: 'monthly', publicLanguage: 'te', dashboardLanguage: 'en', contentLanguage: 'te',
+      onboardingStep: 10, onboardingCompleted: true,
       trialEndsAt: new Date(now.getTime() + 365 * 86400000),
       settings: {
         siteNameTe: 'డెమో వార్త', siteNameEn: 'Demo Vartha', language: 'te', theme: 'classic',
@@ -237,6 +241,10 @@ async function main(): Promise<void> {
     tenant.status = 'active';
     tenant.planId = growth.id;
     tenant.planCode = growth.code;
+    tenant.primaryDomain = tenant.primaryDomain ?? 'demo.' + env.PLATFORM_DOMAIN;
+    tenant.publicLanguage = tenant.publicLanguage || 'te';
+    tenant.dashboardLanguage = 'en';
+    tenant.contentLanguage = tenant.contentLanguage || 'te';
     await ds.getRepository(Tenant).save(tenant);
   }
 
@@ -250,6 +258,7 @@ async function main(): Promise<void> {
   } else {
     admin.tenantId = tenant.id;
     admin.passwordHash = await argon2.hash(env.SEED_TENANT_PASSWORD, { type: argon2.argon2id });
+    admin.preferences = { dashboardLanguage: 'en', ...(admin.preferences ?? {}) };
     await ds.getRepository(User).save(admin);
   }
 
@@ -263,15 +272,28 @@ async function main(): Promise<void> {
   }
 
   let domain = await ds.getRepository(TenantDomain).findOne({ where: { domain: 'demo.' + env.PLATFORM_DOMAIN } });
+  const certificateExpiry = new Date(now.getTime() + 90 * 86400000);
   if (!domain) {
-    domain = await ds.getRepository(TenantDomain).save(ds.getRepository(TenantDomain).create({
-      tenantId: tenant.id, domain: 'demo.' + env.PLATFORM_DOMAIN, isPrimary: false, status: 'verified',
-      verificationToken: 'np-demo-local', lastCheckedAt: now,
-    }));
+    domain = ds.getRepository(TenantDomain).create({
+      tenantId: tenant.id, domain: 'demo.' + env.PLATFORM_DOMAIN, kind: 'platform', isPrimary: true, status: 'ssl_active',
+      sslStatus: 'issued', sslIssuedAt: now, sslExpiresAt: certificateExpiry, activatedAt: now,
+      expiresAt: new Date(now.getTime() + 365 * 86400000),
+      verificationToken: 'np-demo-local', lastCheckedAt: now, dnsLastVerifiedAt: now,
+    });
+  } else {
+    domain.kind = 'platform';
+    domain.isPrimary = true;
+    domain.status = 'ssl_active';
+    domain.sslStatus = 'issued';
+    domain.sslIssuedAt = domain.sslIssuedAt ?? now;
+    domain.sslExpiresAt = certificateExpiry;
+    domain.activatedAt = domain.activatedAt ?? now;
+    domain.expiresAt = domain.expiresAt ?? new Date(now.getTime() + 365 * 86400000);
   }
+  await ds.getRepository(TenantDomain).save(domain);
   if (!(await ds.getRepository(TenantSubscription).findOne({ where: { tenantId: tenant.id } }))) {
     await ds.getRepository(TenantSubscription).save(ds.getRepository(TenantSubscription).create({
-      tenantId: tenant.id, planCode: growth.code, provider: 'manual', status: 'active', amount: 0,
+      tenantId: tenant.id, planCode: growth.code, interval: 'monthly', provider: 'manual', status: 'active', amount: 0,
       currentPeriodStart: now, currentPeriodEnd: new Date(now.getTime() + 365 * 86400000), metadata: { demo: true },
     }));
   }
@@ -344,7 +366,38 @@ async function main(): Promise<void> {
     }
     let offset = 0;
     for (const seed of ARTICLE_SEEDS) {
-      if (await ds.getRepository(Article).findOne({ where: { tenantId: tenant.id, titleEn: seed.titleEn } })) continue;
+      const existingSeed = await ds.getRepository(Article).findOne({ where: { tenantId: tenant.id, titleEn: seed.titleEn } });
+      if (existingSeed) {
+        // Backfill mobile experience fields for databases seeded before they existed.
+        if (!existingSeed.shortSummaryTe) {
+          existingSeed.shortSummaryTe = seed.summaryTe.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
+        }
+        if (!existingSeed.mobileImageId && existingSeed.imageId) existingSeed.mobileImageId = existingSeed.imageId;
+        await ds.getRepository(Article).save(existingSeed);
+        // Keep the demo breaking spot item live even when the article already exists.
+        if (seed.breaking) {
+          const spotRepo = ds.getRepository(SpotNews);
+          const existingSpot = await spotRepo.findOne({ where: { tenantId: tenant.id, headlineTe: seed.titleTe } });
+          if (existingSpot) {
+            if (!existingSpot.expiresAt || existingSpot.expiresAt.getTime() <= Date.now() || existingSpot.status !== 'published') {
+              existingSpot.status = 'published';
+              existingSpot.expiresAt = new Date(Date.now() + 72 * 3600000);
+              if (!existingSpot.publishedAt) existingSpot.publishedAt = existingSeed.publishedAt ?? new Date();
+              await spotRepo.save(existingSpot);
+            }
+          } else {
+            const existingCategory = (categoryMap.get(seed.cat) ?? categoryMap.get('politics')) as Category;
+            await spotRepo.save(spotRepo.create({
+              tenantId: tenant.id, headlineTe: seed.titleTe, summaryTe: seed.summaryTe, categoryId: existingCategory.id,
+              districtId: existingSeed.districtId, imageId: existingSeed.imageId,
+              videoUrl: null, audioId: null, credit: 'డెమో వార్త', isBreaking: true, status: 'published',
+              publishedAt: existingSeed.publishedAt ?? new Date(), createdBy: admin.id, approvedBy: admin.id, approvedAt: new Date(),
+              expiresAt: new Date(Date.now() + 72 * 3600000),
+            }));
+          }
+        }
+        continue;
+      }
       const category = (categoryMap.get(seed.cat) ?? categoryMap.get('politics')) as Category;
       const coverCategory = mediaByCategory.has(seed.cat) ? seed.cat : 'politics';
       const media = mediaByCategory.get(coverCategory);
@@ -354,8 +407,9 @@ async function main(): Promise<void> {
       const article = await ds.getRepository(Article).save(ds.getRepository(Article).create({
         tenantId: tenant.id, titleTe: seed.titleTe, titleEn: seed.titleEn, slug,
         summaryTe: seed.summaryTe, summaryEn: seed.summaryEn, bodyTe: seed.bodyTe, bodyEn: seed.bodyEn,
+        shortSummaryTe: seed.summaryTe.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150),
         categoryId: category.id, districtId: seed.district ? districtMap.get(seed.district)?.id ?? null : null,
-        authorId: admin.id, imageId: media?.id ?? null, imageCaption: 'డెమో చిత్రం', imageCredit: 'డెమో వార్త',
+        authorId: admin.id, imageId: media?.id ?? null, mobileImageId: media?.id ?? null, imageCaption: 'డెమో చిత్రం', imageCredit: 'డెమో వార్త',
         status: 'published', isBreaking: seed.breaking, sendPush: false, publishedAt, scheduledAt: null,
         seoTitle: seed.titleTe, seoDescription: seed.summaryTe.replace(/<[^>]+>/g, '').slice(0, 160),
         canonicalUrl: null, allowComments: true, isPremium: false, views: seed.views, readingMinutes: 3,

@@ -20,6 +20,12 @@ export const tenantContext = cache(async (): Promise<{ isPlatform: boolean; slug
   const platformHost = process.env.PLATFORM_HOST ?? 'platform.localtest.me';
   const platformDomain = process.env.PLATFORM_DOMAIN ?? 'localtest.me';
   const clean = host.split(':')[0].toLowerCase();
+  if (clean === 'localhost' || clean === '127.0.0.1') {
+    // Opt-in local testing: loopback is a secure context, so Playwright uses
+    // it for service-worker/install flows when a default tenant is configured.
+    const devSlug = (process.env.DEV_DEFAULT_TENANT ?? '').trim().toLowerCase();
+    if (/^[a-z0-9-]+$/.test(devSlug)) return { isPlatform: false, slug: devSlug, host: clean, found: true };
+  }
   if (!clean || clean === platformHost || clean === platformDomain || clean === 'localhost' || clean === '127.0.0.1') {
     return { isPlatform: true, slug: '', host: clean, found: true };
   }
@@ -36,7 +42,11 @@ export const tenantContext = cache(async (): Promise<{ isPlatform: boolean; slug
     const data = (await res.json()) as { found: boolean; isPlatform: boolean; slug: string | null };
     return { isPlatform: data.isPlatform, slug: data.slug ?? '', host: clean, found: data.found };
   } catch {
-    return { isPlatform: false, slug: clean.endsWith('.' + platformDomain) ? clean.slice(0, -(platformDomain.length + 1)) : '', host: clean, found: false };
+    const devHost = clean.endsWith('.localhost') && process.env.NODE_ENV !== 'production';
+    const slug = clean.endsWith('.' + platformDomain)
+      ? clean.slice(0, -(platformDomain.length + 1))
+      : (devHost ? clean.slice(0, -'.localhost'.length) : '');
+    return { isPlatform: false, slug, host: clean, found: false };
   }
 });
 
