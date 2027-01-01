@@ -117,6 +117,10 @@ export const CATEGORY_SEEDS = [
   { slug: 'podcasts', te: 'పాడ్కాస్ట్లు', en: 'Podcasts', color: '#047857', sortOrder: 12 },
   { slug: 'cartoon', te: 'కార్టూన్', en: 'Cartoon', color: '#475569', sortOrder: 13 },
   { slug: 'horoscope', te: 'రాశిఫలాలు', en: 'Horoscope', color: '#c2410c', sortOrder: 14 },
+  { slug: 'technology', te: 'టెక్నాలజీ', en: 'Technology', color: '#1d4ed8', sortOrder: 15 },
+  { slug: 'lifestyle', te: 'జీవనశైలి', en: 'Lifestyle', color: '#9a3412', sortOrder: 16 },
+  { slug: 'district', te: 'జిల్లాలు', en: 'Districts', color: '#365314', sortOrder: 17 },
+  { slug: 'editorial', te: 'సంపాదకీయం', en: 'Editorial', color: '#3f3f46', sortOrder: 18 },
 ] as const;
 
 export const AP_DISTRICTS = [

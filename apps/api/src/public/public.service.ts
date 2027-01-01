@@ -309,7 +309,7 @@ export class PublicService {
     const summaryByIds = async (ids: string[]) => (await this.articleSummaries({ ids, pageSize: 20 })).items;
     const [breakingSummaries, latest, popular] = await Promise.all([
       summaryByIds(breaking.map((a) => a.id)),
-      this.articleSummaries({ pageSize: 8, sort: 'latest' }),
+      this.articleSummaries({ pageSize: 16, sort: 'latest' }),
       this.articleSummaries({ pageSize: 8, sort: 'popular' }),
     ]);
     const categories = await this.categoriesList();

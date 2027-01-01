@@ -10,6 +10,7 @@ const baseURL = process.env.E2E_BASE_URL ?? 'http://demo.localtest.me:3000';
 // talks to the same publication through http://localhost:3000 while the API/web
 // servers map loopback to the demo tenant via DEV_DEFAULT_TENANT.
 const mobileBaseURL = process.env.E2E_MOBILE_BASE_URL ?? 'http://localhost:3000';
+const apiPort = process.env.API_PORT ?? '4000';
 const serverEnv = {
   ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
   DEV_DEFAULT_TENANT: process.env.DEV_DEFAULT_TENANT ?? 'demo',
@@ -56,7 +57,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm --filter @news/api start:prod',
-      url: 'http://127.0.0.1:4000/health',
+      url: `http://127.0.0.1:${apiPort}/health`,
       reuseExistingServer: true,
       timeout: 180_000,
       env: serverEnv,

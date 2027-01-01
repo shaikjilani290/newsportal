@@ -1,7 +1,8 @@
 # Test report
 
 Run date: 2026-12-26, refreshed 2026-12-27 after the SaaS, domain/SSL, onboarding and
-multilingual dashboard work.
+multilingual dashboard work, and refreshed 2027-01-01 after the desktop homepage
+redesign (editorial grid, real seed photography, API port override for E2E).
 Host: Windows local development, Node v22.23.4, pnpm 10.34.5, PHP 8.3.23,
 MySQL 8.4.13 on `127.0.0.1:3310`.
 
@@ -13,17 +14,17 @@ payment/Google OAuth keys (see `KNOWN_ISSUES.md`).
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Strict TypeScript | `pnpm typecheck` | **PASS** — 4/4 workspace projects (re-run 2026-12-27) |
+| Strict TypeScript | `pnpm typecheck` | **PASS** — 4/4 workspace projects (re-run 2027-01-01) |
 | ESLint | `pnpm lint` | **PASS** — 0 errors (1 existing API warning) |
-| API regression suites | `pnpm --filter @news/api test` | **PASS** — 7 suites, 54/54 tests |
+| API regression suites | `pnpm --filter @news/api test` | **PASS** — 7 suites, 54/54 tests (re-run 2027-01-01) |
 | API SaaS lifecycle spec (re-run 2026-12-27) | `pnpm --filter @news/api test -- saas-provisioning` | **PASS** — 9/9 tests |
-| Web unit tests | `pnpm --filter @news/web test` | **PASS** — 4 files, 18/18 tests |
-| Worker unit tests | `pnpm --filter @news/worker test` | **PASS** — 1 suite, 3/3 tests |
-| Storage gateway self-checks | `pnpm gateway:test` | **PASS** — 22/22 checks |
-| Production builds | `pnpm build` | **PASS** — shared, api, worker, web (web rebuilt 2026-12-27) |
-| Browser E2E | `pnpm --filter @news/web exec playwright test` | **PASS** — 24/24 (13 desktop + 11 mobile, re-run 2026-12-27) |
-| Performance budget smoke | `pnpm lighthouse` | **PASS** — 3/3 routes |
-| Load smoke | `pnpm loadtest` | **PASS** — 262/262 requests, 0 failed |
+| Web unit tests | `pnpm --filter @news/web test` | **PASS** — 4 files, 18/18 tests (re-run 2027-01-01) |
+| Worker unit tests | `pnpm --filter @news/worker test` | **PASS** — 1 suite, 3/3 tests (re-run 2027-01-01) |
+| Storage gateway self-checks | `pnpm gateway:test` | **PASS** — 22/22 checks (re-run 2027-01-01) |
+| Production builds | `pnpm build` | **PASS** — shared, api, worker, web (web rebuilt 2027-01-01 with `API_INTERNAL_URL=http://127.0.0.1:4010`) |
+| Browser E2E | `$env:API_PORT=4010; pnpm --filter @news/web exec playwright test` | **PASS** — 24/24 (13 desktop + 11 mobile, re-run 2027-01-01) |
+| Performance budget smoke | `pnpm lighthouse` | **PASS** — 3/3 routes (`/` 244.5KB 892ms, search 44.3KB 227ms, RSS 40.7KB 88ms) |
+| Load smoke | `pnpm loadtest` | **PASS** — 261/261 requests, 0 failed |
 
 ## API tests
 
@@ -116,7 +117,8 @@ The mobile project (`Pixel 7`) runs on `http://localhost:3000` because Chromium 
 loopback as a secure context, enabling real service-worker registration, cache
 inspection and offline navigation tests. Playwright starts the servers with
 `DEV_DEFAULT_TENANT=demo`, which maps loopback to the demo publication only when that
-env var is explicitly set.
+env var is explicitly set. The API readiness probe honours `API_PORT` (default `4000`);
+on this machine port 4000 belonged to another project, so the run above used `API_PORT=4010`.
 
 | Spec | Desktop | Mobile |
 | --- | --- | --- |
@@ -169,7 +171,7 @@ Budgets are 450 KB/900 ms for home, 350 KB/1200 ms for search, 200 KB/900 ms for
 15 seconds on the production build:
 
 ```json
-{ "requests": 262, "ok": 262, "failed": 0, "rps": 17.5, "avgMs": 1155.1, "p95Ms": 2422.6, "p99Ms": 3908.4, "mbReceived": 15.39 }
+{ "requests": 261, "ok": 261, "failed": 0, "rps": 17.4, "avgMs": 1152.6, "p95Ms": 2062.5, "p99Ms": 3215.9, "mbReceived": 30.16 }
 ```
 
 These figures come from a Windows laptop running MySQL, the API and the web server at
@@ -184,6 +186,23 @@ apps/api         PASS
 apps/worker      PASS
 apps/web         PASS (Next.js production build, middleware included)
 ```
+
+## Desktop homepage redesign verification (2027-01-01)
+
+- Layout measured in Chromium against the running production build (`demo` tenant,
+  English preference) at 1440×1000 and 1920×1000: no horizontal overflow
+  (`scrollWidth === viewport`), grid columns `54fr / 25fr / 19fr` → 745 / 345 / 262 px
+  at 1440, hero `aspect-ratio 1.65` (1.648), supporting media `2.95:1`,
+  Around-you cards 3 × 451 px with `2.75:1` media, 3px ink rule above the section.
+- Content is dynamic: hero, supporting stories, Brief items and Around-you cards are
+  selected per-request from `/public/home` and the published feed, de-duplicated by ID.
+- Seed photography: 25 Wikimedia Commons images in `apps/api/seed-assets/` (with
+  `SOURCES.md` / `sources.json`); after re-seeding the home page renders only
+  `demo/photo-*` covers (0 legacy placeholders).
+- Before/after captures: `docs/screenshots/review/before-desktop-1440.png`,
+  `before-desktop-1920.png`, `after-desktop-1440.png`, `after-desktop-1440-en.png`,
+  `after-desktop-1920.png`, `after-desktop-1920-en.png` (`apps/web/home-shots.mjs`,
+  `SHOT_TAG=after SHOT_LANG=en`).
 
 ## Manual verification not covered by automated tests (Ubuntu VPS only)
 

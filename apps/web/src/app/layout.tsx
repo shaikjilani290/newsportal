@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },
 };
 export const viewport: Viewport = {
-  width: 'device-width', initialScale: 1, maximumScale: 5, viewportFit: 'cover', themeColor: '#b91c1c',
+  width: 'device-width', initialScale: 1, maximumScale: 5, viewportFit: 'cover', themeColor: '#ff4b39',
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

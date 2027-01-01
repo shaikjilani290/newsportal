@@ -28,9 +28,17 @@ function body(paragraphs: string[]): string {
   return paragraphs.map(paragraph).join('');
 }
 
-const ARTICLE_SEEDS = [
+interface ArticleSeed {
+  cat: string; photo: string; hoursAgo?: number;
+  titleTe: string; titleEn: string;
+  summaryTe: string; summaryEn: string;
+  bodyTe: string; bodyEn: string;
+  tags: string[]; district: string | null; breaking: boolean; views: number;
+}
+
+const ARTICLE_SEEDS: ArticleSeed[] = [
   {
-    cat: 'politics', titleTe: 'రాష్ట్ర బడ్జెట్‌లో విద్య, ఆరోగ్య రంగాలకు ప్రాధాన్యం', titleEn: 'State budget prioritises education and health',
+    cat: 'politics', photo: 'politics-budget', titleTe: 'రాష్ట్ర బడ్జెట్‌లో విద్య, ఆరోగ్య రంగాలకు ప్రాధాన్యం', titleEn: 'State budget prioritises education and health',
     summaryTe: 'వచ్చే ఆర్థిక సంవత్సరం బడ్జెట్‌లో పాఠశాలల మౌలిక సదుపాయాలు, ప్రాథమిక ఆరోగ్య కేంద్రాలకు నిధులు పెరిగాయి.',
     summaryEn: 'The upcoming fiscal budget increases allocations for school infrastructure and primary health centres.',
     bodyTe: body([
@@ -43,7 +51,7 @@ const ARTICLE_SEEDS = [
     tags: ['బడ్జెట్', 'విద్య', 'ఆరోగ్యం'], district: 'Hyderabad', breaking: true, views: 18420,
   },
   {
-    cat: 'cinema', titleTe: 'స్వతంత్ర చిత్రం ప్రపంచ ఉత్సవంలో ప్రదర్శనకు ఎంపిక', titleEn: 'Independent film selected for world festival',
+    cat: 'cinema', photo: 'cinema-film', titleTe: 'స్వతంత్ర చిత్రం ప్రపంచ ఉత్సవంలో ప్రదర్శనకు ఎంపిక', titleEn: 'Independent film selected for world festival',
     summaryTe: 'తెలుగు గ్రామీణ జీవితాన్ని చిత్రించిన స్వతంత్ర సినిమా అంతర్జాతీయ ఉత్సవంలో ప్రదర్శితమవుతుంది.',
     summaryEn: 'A Telugu independent film about rural life will be screened at an international festival.',
     bodyTe: body([
@@ -56,7 +64,7 @@ const ARTICLE_SEEDS = [
     tags: ['సినిమా', 'ఉత్సవం'], district: null, breaking: false, views: 12640,
   },
   {
-    cat: 'sports', titleTe: 'రాష్ట్ర క్రికెట్ జట్టు ఫైనల్‌కు చేరిక', titleEn: 'State cricket team reaches final',
+    cat: 'sports', photo: 'sports-cricket', titleTe: 'రాష్ట్ర క్రికెట్ జట్టు ఫైనల్‌కు చేరిక', titleEn: 'State cricket team reaches final',
     summaryTe: 'చివరి ఓవర్‌లో ప్రదర్శించిన పట్టుదలతో జట్టు రెండు వికెట్ల తేడాతో విజయం సాధించింది.',
     summaryEn: 'A determined finish helped the state side win by two wickets in the semi-final.',
     bodyTe: body([
@@ -68,7 +76,7 @@ const ARTICLE_SEEDS = [
     tags: ['క్రికెట్', 'క్రీడలు'], district: 'Visakhapatnam', breaking: false, views: 9730,
   },
   {
-    cat: 'business', titleTe: 'చిన్న పరిశ్రమలకు రుణ సహాయం కొత్త పథకం', titleEn: 'New credit scheme for small industries',
+    cat: 'business', photo: 'business-credit', titleTe: 'చిన్న పరిశ్రమలకు రుణ సహాయం కొత్త పథకం', titleEn: 'New credit scheme for small industries',
     summaryTe: 'ఉత్పత్తి, ఎగుమతులకు అవసరమైన పని మూలధనాన్ని సులభంగా పొందేలా బ్యాంకులు ప్రత్యేక విండో ఏర్పాటు చేశాయి.',
     summaryEn: 'Banks open a dedicated window to help small manufacturers access working capital.',
     bodyTe: body([
@@ -81,7 +89,7 @@ const ARTICLE_SEEDS = [
     tags: ['పరిశ్రమ', 'రుణాలు', 'ఆర్థికం'], district: 'Guntur', breaking: false, views: 6120,
   },
   {
-    cat: 'technology', titleTe: 'స్థానిక భాషల్లో డిజిటల్ సేవలు విస్తరణ', titleEn: 'Digital services expand in local languages',
+    cat: 'technology', photo: 'technology-digital', titleTe: 'స్థానిక భాషల్లో డిజిటల్ సేవలు విస్తరణ', titleEn: 'Digital services expand in local languages',
     summaryTe: 'ప్రభుత్వ సేవలను తెలుగులో పొందేందుకు కొత్త మొబైల్ యాప్ అందుబాటులోకి వచ్చింది.',
     summaryEn: 'A new mobile app makes government services available in Telugu.',
     bodyTe: body([
@@ -94,7 +102,7 @@ const ARTICLE_SEEDS = [
     tags: ['సాంకేతికం', 'యాప్'], district: 'Krishna', breaking: false, views: 7420,
   },
   {
-    cat: 'lifestyle', titleTe: 'ఇంటి ఆహారంలో చిన్న మార్పులతో ఆరోగ్యం', titleEn: 'Small changes at home for better health',
+    cat: 'lifestyle', photo: 'lifestyle-health', titleTe: 'ఇంటి ఆహారంలో చిన్న మార్పులతో ఆరోగ్యం', titleEn: 'Small changes at home for better health',
     summaryTe: 'రోజువారీ ఆహారంలో మొక్కల ఆధారిత పదార్థాలు, తగినంత నీరు చేర్చడం ఆరోగ్యానికి ఉపయోగం.',
     summaryEn: 'Adding plant-based foods and enough water to daily meals supports long-term health.',
     bodyTe: body([
@@ -107,7 +115,7 @@ const ARTICLE_SEEDS = [
     tags: ['ఆరోగ్యం', 'ఆహారం', 'జీవనశైలి'], district: null, breaking: false, views: 5210,
   },
   {
-    cat: 'photo-gallery', titleTe: 'ఫొటోల్లో: వర్షంలో నగరం అందాలు', titleEn: 'In pictures: the city after rain',
+    cat: 'photo-gallery', photo: 'city-rain', titleTe: 'ఫొటోల్లో: వర్షంలో నగరం అందాలు', titleEn: 'In pictures: the city after rain',
     summaryTe: 'సాయంత్రం కురిసిన వర్షంతో నగర వీధులు, చెరువులు, ఉద్యానవనాలు ఎలా మారిపోయాయో చూడండి.',
     summaryEn: 'A photo essay on city streets, lakes and parks after an evening shower.',
     bodyTe: body([
@@ -119,7 +127,7 @@ const ARTICLE_SEEDS = [
     tags: ['ఫొటోలు', 'వర్షం'], district: 'Hyderabad', breaking: false, views: 15320,
   },
   {
-    cat: 'district', titleTe: 'జిల్లాలో కొత్త రైతు బజార్ ప్రారంభం', titleEn: 'New farmers market opens in district',
+    cat: 'district', photo: 'farmers-market', titleTe: 'జిల్లాలో కొత్త రైతు బజార్ ప్రారంభం', titleEn: 'New farmers market opens in district',
     summaryTe: 'రైతులు నేరుగా వినియోగదారులకు కూరగాయలు అమ్ముకోవడానికి ఆధునిక మార్కెట్ ఏర్పాటు చేశారు.',
     summaryEn: 'A modern market allows farmers to sell vegetables directly to consumers.',
     bodyTe: body([
@@ -131,7 +139,7 @@ const ARTICLE_SEEDS = [
     tags: ['రైతులు', 'మార్కెట్'], district: 'Warangal', breaking: false, views: 4380,
   },
   {
-    cat: 'editorial', titleTe: 'సంపాదకీయం: స్థానిక వార్తల శక్తి', titleEn: 'Editorial: the power of local news',
+    cat: 'editorial', photo: 'editorial-newspaper', titleTe: 'సంపాదకీయం: స్థానిక వార్తల శక్తి', titleEn: 'Editorial: the power of local news',
     summaryTe: 'ప్రజా సమస్యలను ప్రతిబింబించే స్థానిక పత్రికారంగం ప్రజాస్వామ్యానికి అవసరం.',
     summaryEn: 'Local journalism that reflects everyday concerns remains essential to democracy.',
     bodyTe: body([
@@ -143,12 +151,153 @@ const ARTICLE_SEEDS = [
     bodyEn: '<p>Local reporting on roads, water, schools and health centres often affects daily life more than national headlines. Accuracy, accountability and corrections remain essential in the digital age.</p>',
     tags: ['సంపాదకీయం', 'పత్రికారంగం'], district: null, breaking: false, views: 3910,
   },
+  {
+    cat: 'district', photo: 'metro-expansion', hoursAgo: 1,
+    titleTe: 'నగరం కదలికలో కొత్త అధ్యాయం: హైదరాబాద్ మెట్రో విస్తరణ',
+    titleEn: 'A city on the move: Hyderabad expands Metro and feeder routes',
+    summaryTe: 'మెట్రో మార్గాలు, ఫీడర్ బస్సులతో ఎక్కువ ఏరియాలు అనుసంధానమవుతాయని, ప్రయాణ సమయం తగ్గుతుందని అధికారులు తెలిపారు.',
+    summaryEn: 'Hyderabad steps up its mobility push with a bigger Metro, better last-mile links, and a greener plan for growth.',
+    bodyTe: body([
+      'హైదరాబాద్ మెట్రో విస్తరణతో పాటు ఫీడర్ బస్సుల నెట్‌వర్క్‌ను పెంచే ప్రణాళికను అధికారులు వెల్లడించారు. ఇందుకోసం కొత్త కారిడార్లు, స్టేషన్ల వద్ద చివరి మైలు అనుసంధానం ఏర్పాటు చేయనున్నారు.',
+      'ప్రయాణికుల సమయం తగ్గించడంతో పాటు పర్యావరణ అనుకూల రవాణాకు ప్రాధాన్యం ఇచ్చినట్లు అధికారులు తెలిపారు. మొదటి దశలో ప్రధాన స్టేషన్ల వద్ద ఎలక్ట్రిక్ బస్సులు అందుబాటులో ఉంటాయి.',
+      'ప్రాజెక్టు పూర్తయ్యాక రోజువారీ ప్రయాణికుల సంఖ్య గణనీయంగా పెరుగుతుందని అంచనా వేస్తున్నారు. పనులు దశలవారీగా చేపట్టి ప్రతి దశను సమీక్షిస్తామని అధికారులు తెలిపారు.',
+    ]),
+    bodyEn: '<p>Hyderabad has unveiled an expanded Metro and feeder-bus plan aimed at connecting more neighbourhoods and cutting last-mile travel time across the city.</p>',
+    tags: ['హైదరాబాద్', 'మెట్రో', 'రవాణా'], district: 'Hyderabad', breaking: false, views: 14260,
+  },
+  {
+    cat: 'district', photo: 'farmers-rains', hoursAgo: 2,
+    titleTe: 'వర్షాలతో రైతులకు ఆశాజనకం',
+    titleEn: 'Rains revive hope for farmers in Telangana',
+    summaryTe: 'చెరువులు, రిజర్వాయర్లలో నీటి మట్టం పెరగడంతో రబీ సాగుకు అనుకూల పరిస్థితులు ఏర్పడ్డాయి.',
+    summaryEn: 'Improved reservoirs and fresh rainfall lift prospects for the rabi season.',
+    bodyTe: body([
+      'ఇటీవల కురిసిన వర్షాలతో జిల్లాలోని చెరువులు, రిజర్వాయర్లలో నీటి మట్టం పెరిగింది. దీనితో రబీ సాగుకు రైతులు ఉత్సాహం వ్యక్తం చేస్తున్నారు.',
+      'విత్తనాలు, ఎరువుల అందుబాటును వ్యవసాయ శాఖ సమీక్షిస్తోంది. సాగునీటి పంపిణీలో సమన్యాయం పాటించాలని రైతులు కోరుతున్నారు.',
+      'వాతావరణ శాఖ అంచనాల ప్రకారం రాబోయే రోజుల్లోనూ తేలికపాటి వర్షాలు కురిసే అవకాశం ఉంది.',
+    ]),
+    bodyEn: '<p>Fresh rainfall and improved reservoir levels have lifted prospects for the rabi season, giving farmers renewed hope across the district.</p>',
+    tags: ['రైతులు', 'వర్షాలు', 'రబీ'], district: 'Warangal', breaking: false, views: 9860,
+  },
+  {
+    cat: 'district', photo: 'electric-buses', hoursAgo: 3,
+    titleTe: 'ఈ ఏడాది హైదరాబాద్‌కు 200 ఎలక్ట్రిక్ బస్సులు',
+    titleEn: 'Hyderabad to get 200 electric buses this year',
+    summaryTe: 'ఎలక్ట్రిక్ బస్సులతో చివరి మైలు ప్రయాణం మెరుగుపడుతుందని, నగర వాయు నాణ్యత మెరుగుపడుతుందని అధికారులు చెబుతున్నారు.',
+    summaryEn: 'The move will strengthen last-mile connectivity across the city.',
+    bodyTe: body([
+      'నగరంలో చివరి మైలు ప్రయాణాన్ని మెరుగుపరిచేందుకు ఈ ఏడాది 200 ఎలక్ట్రిక్ బస్సులను తీసుకురానున్నట్లు రవాణా శాఖ ప్రకటించింది.',
+      'ప్రధాన మెట్రో స్టేషన్లు, బస్ టెర్మినల్స్‌ను కలుపుతూ ఈ బస్సులు నడుస్తాయి. ఛార్జింగ్ స్టేషన్ల ఏర్పాటుకు ప్రత్యేక ప్రణాళిక రూపొందించారు.',
+      'ఎలక్ట్రిక్ బస్సుల వల్ల ఇంధన ఖర్చు తగ్గడంతో పాటు కాలుష్యం కూడా తగ్గుతుందని అధికారులు తెలిపారు.',
+    ]),
+    bodyEn: '<p>The city will add 200 electric buses this year to strengthen last-mile connectivity, cut fuel costs and improve air quality.</p>',
+    tags: ['హైదరాబాద్', 'ఎలక్ట్రిక్ బస్సులు', 'రవాణా'], district: 'Hyderabad', breaking: false, views: 11240,
+  },
+  {
+    cat: 'district', photo: 'golconda-fort', hoursAgo: 4,
+    titleTe: 'గోల్కొండ కోట ఆధునీకరణకు శ్రీకారం',
+    titleEn: 'Golconda set for a heritage upgrade',
+    summaryTe: 'సంరక్షణ, సందర్శకుల అనుభవాన్ని మెరుగుపరిచే ప్రణాళికతో చారిత్రక కోటకు కొత్త జీవం పోసేందుకు ఏర్పాట్లు.',
+    summaryEn: 'A conservation and visitor experience plan aims to bring new life to the historic fort.',
+    bodyTe: body([
+      'గోల్కొండ కోటను సంరక్షించడం, సందర్శకులకు మెరుగైన అనుభవాన్ని అందించడం కోసం కొత్త ప్రణాళికను అధికారులు ప్రకటించారు.',
+      'ప్రవేశద్వారం వద్ద సందర్శకుల కేంద్రం, స్పష్టమైన దిశానిర్దేశం, రాత్రిపూట ప్రత్యేక లైటింగ్ ఏర్పాటు చేయనున్నారు.',
+      'పనుల తర్వాత పర్యాటకుల రద్దీ పెరుగుతుందని, స్థానిక హస్తకళాకారులకు కూడా ప్రయోజనం చేకూరుతుందని అధికారులు ఆశిస్తున్నారు.',
+    ]),
+    bodyEn: '<p>A conservation and visitor experience plan aims to bring new life to the historic Golconda Fort, with better amenities, signage and lighting.</p>',
+    tags: ['గోల్కొండ', 'పర్యాటకం', 'వారసత్వం'], district: 'Hyderabad', breaking: false, views: 10380,
+  },
+  {
+    cat: 'district', photo: 'laad-bazaar', hoursAgo: 5,
+    titleTe: 'లాడ్ బజార్‌కు కొత్త సాంస్కృతిక రూపు',
+    titleEn: 'Laad Bazaar gets a fresh cultural push',
+    summaryTe: 'ప్రసిద్ధ మార్కెట్‌లో సౌకర్యాలు, పరిశుద్ధత మెరుగుపడతాయని, స్థానిక హస్తకళాకారులకు ప్రోత్సాహం లభిస్తుందని అధికారులు తెలిపారు.',
+    summaryEn: 'The iconic market will see better amenities, cleaner streets and a boost for local artisans.',
+    bodyTe: body([
+      'చార్మినార్ సమీపంలోని లాడ్ బజార్‌లో సౌకర్యాలు మెరుగుపరిచే కార్యక్రమానికి అధికారులు శ్రీకారం చుట్టారు.',
+      'పరిశుద్ధత, వెలుగులు, పాదచారుల మార్గాలు మెరుగుపడతాయి. స్థానిక హస్తకళాకారుల ఉత్పత్తులకు ప్రత్యేక స్టాల్స్ ఏర్పాటు చేయనున్నారు.',
+      'మార్కెట్ సాంస్కృతిక వారసత్వాన్ని కాపాడుతూ ఆధునిక సౌకర్యాలు అందించడమే లక్ష్యమని అధికారులు తెలిపారు.',
+    ]),
+    bodyEn: '<p>The iconic Laad Bazaar will receive better amenities, cleaner streets and dedicated spaces for local artisans under a new cultural push.</p>',
+    tags: ['లాడ్ బజార్', 'హస్తకళలు', 'హైదరాబాద్'], district: 'Hyderabad', breaking: false, views: 9240,
+  },
+  {
+    cat: 'district', photo: 'hussain-sagar', hoursAgo: 6,
+    titleTe: 'హుస్సేన్ సాగర్‌కు పెద్ద ఎత్తున అభివృద్ధి',
+    titleEn: 'Hussain Sagar to see major rejuvenation',
+    summaryTe: 'చెరువు నీటిని శుద్ధి చేయడం, పచ్చని నడకమార్గాలు, ప్రజా సౌకర్యాల మెరుగుదలపై కొత్త ప్రణాళిక దృష్టి పెట్టింది.',
+    summaryEn: 'A new plan focuses on cleaner waters, greener walkways and improved public spaces around the lake.',
+    bodyTe: body([
+      'హుస్సేన్ సాగర్ చుట్టూ నీటి శుద్ధి, పచ్చదనం, ప్రజా సౌకర్యాలను మెరుగుపరిచే కొత్త ప్రణాళికను అధికారులు విడుదల చేశారు.',
+      'నడకమార్గాలు, సైక్లింగ్ ట్రాక్, విశ్రాంతి స్థలాలు, మరుగుదొడ్లు, తాగునీటి సౌకర్యాలు ఏర్పాటు చేయనున్నారు. స్థానికుల సూచనలను కూడా పరిగణనలోకి తీసుకున్నారు.',
+      'పర్యావరణ పరిరక్షణతో పాటు పర్యాటకంతో కూడిన అభివృద్ధి లక్ష్యమని అధికారులు తెలిపారు.',
+    ]),
+    bodyEn: '<p>A new plan for Hussain Sagar focuses on cleaner waters, greener walkways, cycling tracks and improved public spaces around the lake.</p>',
+    tags: ['హుస్సేన్ సాగర్', 'పర్యావరణం', 'హైదరాబాద్'], district: 'Hyderabad', breaking: false, views: 10120,
+  },
+  {
+    cat: 'district', photo: 'charminar-plaza', hoursAgo: 7,
+    titleTe: 'చార్మినార్ చుట్టుపక్కల పాదచారుల ప్లాజా',
+    titleEn: 'Charminar precinct set for pedestrian-first plaza',
+    summaryTe: 'వారసత్వ నడకమార్గం, మెరుగైన లైటింగ్‌తో పర్యాటకుల అనుభవం మెరుగుపడుతుందని అధికారులు తెలిపారు.',
+    summaryEn: 'A heritage walkway and better lighting are planned around the monument to improve the visitor experience.',
+    bodyTe: body([
+      'చార్మినార్ చుట్టుపక్కల ప్రాంతాన్ని పాదచారులకు అనుకూలంగా తీర్చిదిద్దే ప్రణాళికను అధికారులు ప్రకటించారు.',
+      'వారసత్వ నడకమార్గం, మెరుగైన లైటింగ్, దిశానిర్దేశక సూచికలు, విశ్రాంతి స్థలాలు ఏర్పాటు చేయనున్నారు.',
+      'పర్యాటకుల అనుభవం మెరుగుపడటంతో పాటు స్థానిక వ్యాపారులకూ ప్రయోజనం చేకూరుతుందని అధికారులు ఆశిస్తున్నారు.',
+    ]),
+    bodyEn: '<p>A heritage walkway, better lighting and visitor signage are planned around Charminar to create a pedestrian-first plaza.</p>',
+    tags: ['చార్మినార్', 'పర్యాటకం', 'హైదరాబాద్'], district: 'Hyderabad', breaking: false, views: 8640,
+  },
+  {
+    cat: 'technology', photo: 'hitec-hiring', hoursAgo: 8,
+    titleTe: 'హైటెక్ సిటీలో ఏఐ, క్లౌడ్ నియామకాలు పెరుగుతున్నాయి',
+    titleEn: 'HITEC City firms step up hiring for AI and cloud teams',
+    summaryTe: 'క్లౌడ్, డేటా, ఆర్టిఫిషియల్ ఇంటెలిజెన్స్ నైపుణ్యాలకు డిమాండ్ పెరుగుతుండటంతో హైదరాబాద్‌లోని టెక్ కంపెనీలు జట్లను విస్తరిస్తున్నాయి.',
+    summaryEn: 'Technology firms in Hyderabad are expanding teams as demand grows for cloud, data and artificial intelligence skills.',
+    bodyTe: body([
+      'హైటెక్ సిటీలోని టెక్నాలజీ కంపెనీలు క్లౌడ్, డేటా, ఆర్టిఫిషియల్ ఇంటెలిజెన్స్ విభాగాల్లో నియామకాలను పెంచుతున్నాయి.',
+      'కొత్త ప్రాజెక్టుల కోసం ఇంజినీర్లు, డేటా సైంటిస్టులు, ప్రొడక్ట్ నిపుణులకు డిమాండ్ ఉందని కంపెనీలు తెలిపాయి.',
+      'స్థానిక యువతకు నైపుణ్య శిక్షణ కార్యక్రమాలు నిర్వహించి ఉద్యోగ అవకాశాలు పెంచాలని పరిశ్రమ సంఘాలు సూచిస్తున్నాయి.',
+    ]),
+    bodyEn: '<p>Technology firms in Hyderabad are expanding teams as demand grows for cloud, data and artificial intelligence skills.</p>',
+    tags: ['హైటెక్ సిటీ', 'ఏఐ', 'ఉద్యోగాలు'], district: 'Hyderabad', breaking: false, views: 9480,
+  },
 ];
 
-const PALETTE: Record<string, [string, string]> = {
-  politics: ['#7f1d1d', '#f59e0b'], cinema: ['#4c1d95', '#ec4899'], sports: ['#064e3b', '#22c55e'],
-  business: ['#134e4a', '#14b8a6'], technology: ['#1e3a8a', '#38bdf8'], lifestyle: ['#78350f', '#fb923c'],
-  'photo-gallery': ['#0e7490', '#67e8f9'], district: ['#365314', '#a3e635'], editorial: ['#3f3f46', '#fafafa'],
+const EXTRA_PHOTO_ALT: Record<string, string> = {
+  'tirumala-temple': 'Tirumala hills and temple view',
+  'kuchipudi-dance': 'Kuchipudi classical dance performance',
+  'diwali-festival': 'Festival lights and rangoli celebrations',
+  'vizag-shipyard': 'Visakhapatnam shipyard and coast',
+  'nagarjuna-dam': 'Nagarjuna Sagar Dam',
+  'hospital-ward': 'Government hospital ward in India',
+  'qutb-tombs': 'Qutb Shahi tombs in Hyderabad',
+  'amaravati-highcourt': 'Andhra Pradesh High Court in Amaravati',
+};
+
+// Older demo databases were seeded with gradient cover images (demo/cover-*).
+// This maps those placeholder keys to the real editorial photographs so the
+// development dataset never shows gradient placeholders.
+const LEGACY_COVER_PHOTO: Record<string, string> = {
+  smartphone: 'technology-digital', itpark: 'technology-digital', library: 'technology-digital',
+  metro: 'metro-expansion', tirupati: 'tirumala-temple', veggies: 'lifestyle-health',
+  streetfood: 'lifestyle-health', family: 'lifestyle-health', court: 'politics-budget',
+  theatre: 'cinema-film', cinema: 'cinema-film', awards: 'cinema-film', monsoon: 'city-rain',
+  charminar: 'charminar-plaza', business: 'business-credit', handicraft: 'business-credit',
+  athletics: 'sports-cricket', sports: 'sports-cricket', un: 'politics-budget',
+  procession: 'diwali-festival', amaravati: 'amaravati-highcourt', golconda: 'golconda-fort',
+  hussainsagar: 'hussain-sagar', hospital: 'hospital-ward', diwali: 'diwali-festival',
+  guntur: 'farmers-rains', college: 'hospital-ward', kuchipudi: 'kuchipudi-dance',
+  dam: 'nagarjuna-dam', police: 'electric-buses', vizag: 'vizag-shipyard',
+};
+
+const CATEGORY_FALLBACK_PHOTO: Record<string, string> = {
+  politics: 'politics-budget', cinema: 'cinema-film', sports: 'sports-cricket', business: 'business-credit',
+  technology: 'technology-digital', lifestyle: 'lifestyle-health', 'photo-gallery': 'city-rain',
+  district: 'farmers-market', editorial: 'editorial-newspaper', telangana: 'metro-expansion',
+  'andhra-pradesh': 'amaravati-highcourt', local: 'charminar-plaza', family: 'lifestyle-health',
+  international: 'politics-budget',
 };
 
 function makeSvg(label: string, from: string, to: string, wide = true): string {
@@ -188,6 +337,37 @@ async function saveImage(name: string, svg: string): Promise<{ key: string; vari
   return { key: fallback, variants, width: info.width ?? 1024, height: info.height ?? 576, size: 0 };
 }
 
+const seedAssetsDir = path.join(root, 'apps', 'api', 'seed-assets');
+
+function photoCredits(): Record<string, string> {
+  try {
+    const rows = JSON.parse(fs.readFileSync(path.join(seedAssetsDir, 'sources.json'), 'utf8')) as Array<{ key: string; artist?: string; license?: string }>;
+    return Object.fromEntries(rows.map((row) => [
+      row.key,
+      [row.artist, row.license ? 'Wikimedia Commons (' + row.license + ')' : 'Wikimedia Commons'].filter(Boolean).join(' / '),
+    ]));
+  } catch {
+    return {};
+  }
+}
+
+async function savePhoto(name: string, photoKey: string): Promise<{ key: string; variants: Record<string, string>; width: number; height: number; size: number }> {
+  const source = path.join(seedAssetsDir, photoKey + '.webp');
+  if (!fs.existsSync(source)) throw new Error('Seed photo missing: ' + source);
+  const dir = path.join(uploads, 'demo');
+  fs.mkdirSync(dir, { recursive: true });
+  const variants: Record<string, string> = {};
+  let info = { width: 1600, height: 900, size: 0 };
+  for (const width of [320, 640, 1024, 1600]) {
+    const key = 'demo/photo-' + name + '-' + width + '.webp';
+    const file = path.join(uploads, key);
+    const out = await sharp(source).resize({ width, withoutEnlargement: false }).webp({ quality: 82 }).toFile(file);
+    variants[String(width)] = key;
+    info = { width: out.width, height: out.height, size: out.size };
+  }
+  return { key: 'demo/photo-' + name + '-1600.webp', variants, width: info.width, height: info.height, size: info.size };
+}
+
 async function main(): Promise<void> {
   const ds = createDataSource();
   await ds.initialize();
@@ -224,14 +404,14 @@ async function main(): Promise<void> {
       trialEndsAt: new Date(now.getTime() + 365 * 86400000),
       settings: {
         siteNameTe: 'డెమో వార్త', siteNameEn: 'Demo Vartha', language: 'te', theme: 'classic',
-        primaryColor: '#b91c1c', accentColor: '#f59e0b', timezone: 'Asia/Kolkata', commentsEnabled: true,
+        primaryColor: '#ff4b39', accentColor: '#ff4b39', timezone: 'Asia/Kolkata', commentsEnabled: true,
         breakingExpiryHours: 6, epaperFreeDays: 3, aboutTe: 'స్థానిక వార్తలకు ప్రాధాన్యం ఇచ్చే స్వతంత్ర డిజిటల్ పత్రిక.',
         contactEmail: 'newsroom@demo.test', contactPhone: '+91 00000 00000', addressTe: 'హైదరాబాద్, తెలంగాణ',
         socialLinks: { facebook: '', x: '', youtube: '', instagram: '' }, newsletterEnabled: true, adsEnabled: false,
         seoTitle: 'డెమో వార్త - తాజా తెలుగు వార్తలు', seoDescription: 'తెలంగాణ, ఆంధ్రప్రదేశ్ తాజా వార్తలు, రాజకీయం, సినిమా, క్రీడలు, వ్యాపారం.',
       },
       branding: {
-        theme: 'classic', primaryColor: '#b91c1c', accentColor: '#f59e0b', logoText: 'డెమో వార్త',
+        theme: 'classic', primaryColor: '#ff4b39', accentColor: '#ff4b39', logoText: 'డెమో వార్త',
         taglineTe: 'నిజమైన వార్తలు, మీ ఊరి నుంచి', taglineEn: 'Trusted local news, every day',
         faviconKey: null, ogImageKey: null,
       },
@@ -245,6 +425,15 @@ async function main(): Promise<void> {
     tenant.publicLanguage = tenant.publicLanguage || 'te';
     tenant.dashboardLanguage = 'en';
     tenant.contentLanguage = tenant.contentLanguage || 'te';
+    const settings = { ...(tenant.settings ?? {}) } as Record<string, unknown>;
+    const branding = { ...(tenant.branding ?? {}) } as Record<string, unknown>;
+    settings.primaryColor = '#ff4b39';
+    settings.accentColor = '#ff4b39';
+    branding.primaryColor = '#ff4b39';
+    branding.accentColor = '#ff4b39';
+    branding.logoText = branding.logoText || 'డెమో వార్త';
+    tenant.settings = settings;
+    tenant.branding = branding;
     await ds.getRepository(Tenant).save(tenant);
   }
 
@@ -319,11 +508,18 @@ async function main(): Promise<void> {
     }
     districtMap.set(seed.name, district);
   }
-  if (!(await ds.getRepository(Menu).findOne({ where: { tenantId: tenant.id, location: 'header' } }))) {
-    const navItems = CATEGORY_SEEDS.filter((c) => ['news', 'politics', 'cinema', 'sports', 'business', 'technology', 'lifestyle', 'district', 'editorial'].includes(c.slug)).map((c, index) => ({
-      labelTe: c.te, labelEn: c.en, url: '/category/' + c.slug, sortOrder: index, isActive: true, children: [],
-    }));
+  const menuSlugs = ['politics', 'cinema', 'sports', 'business', 'technology', 'lifestyle', 'district', 'editorial'];
+  const navItems = menuSlugs.flatMap((slug, index) => {
+    const cat = CATEGORY_SEEDS.find((c) => c.slug === slug);
+    return cat ? [{ labelTe: cat.te, labelEn: cat.en, url: '/category/' + cat.slug, sortOrder: index, isActive: true, children: [] }] : [];
+  });
+  const headerMenu = await ds.getRepository(Menu).findOne({ where: { tenantId: tenant.id, location: 'header' } });
+  if (!headerMenu) {
     await ds.getRepository(Menu).save(ds.getRepository(Menu).create({ tenantId: tenant.id, name: 'Main navigation', location: 'header', items: navItems, isActive: true }));
+  } else if (JSON.stringify(headerMenu.items) !== JSON.stringify(navItems)) {
+    headerMenu.items = navItems;
+    headerMenu.isActive = true;
+    await ds.getRepository(Menu).save(headerMenu);
   }
   const blockDefs = [
     { type: 'hero', titleTe: 'ముఖ్యాంశాలు', titleEn: 'Top Stories', sortOrder: 1, categoryId: null },
@@ -350,47 +546,94 @@ async function main(): Promise<void> {
   }
 
   {
-    const mediaByCategory = new Map<string, Media>();
-    for (const [slug, colors] of Object.entries(PALETTE)) {
-      const asset = await saveImage('cover-' + slug, makeSvg(slug.toUpperCase(), colors[0], colors[1]));
-      let media = await ds.getRepository(Media).findOne({ where: { tenantId: tenant.id, key: asset.key } });
+    const credits = photoCredits();
+    const photoMedia = new Map<string, Media>();
+    const photoAlt = new Map<string, string>();
+    for (const seed of ARTICLE_SEEDS) photoAlt.set(seed.photo, seed.titleEn);
+    for (const [key, alt] of Object.entries(EXTRA_PHOTO_ALT)) photoAlt.set(key, alt);
+    const photoKeys = [...new Set([...ARTICLE_SEEDS.map((seed) => seed.photo), ...Object.keys(EXTRA_PHOTO_ALT)])];
+    for (const photoKey of photoKeys) {
+      const asset = await savePhoto(photoKey, photoKey);
+      const alt = photoAlt.get(photoKey) ?? photoKey;
+      const credit = credits[photoKey] ?? 'Wikimedia Commons';
+      const mediaRepo = ds.getRepository(Media);
+      let media = await mediaRepo.findOne({ where: { tenantId: tenant.id, key: asset.key } });
       if (!media) {
-        media = await ds.getRepository(Media).save(ds.getRepository(Media).create({
+        media = await mediaRepo.save(mediaRepo.create({
           tenantId: tenant.id, key: asset.key, kind: 'image', mime: 'image/webp', size: asset.size,
-          width: asset.width, height: asset.height, alt: slug + ' demo illustration', caption: 'డెమో చిత్రం',
-          credit: 'డెమో వార్త', focalX: '0.5', focalY: '0.5', variants: asset.variants,
+          width: asset.width, height: asset.height, alt, caption: alt, credit,
+          focalX: '0.5', focalY: '0.5', variants: asset.variants,
           originalKey: null, createdBy: admin.id,
         }));
+      } else {
+        media.width = asset.width;
+        media.height = asset.height;
+        media.size = asset.size;
+        media.alt = alt;
+        media.caption = alt;
+        media.credit = credit;
+        media.variants = asset.variants;
+        await mediaRepo.save(media);
       }
-      mediaByCategory.set(slug, media);
+      photoMedia.set(photoKey, media);
     }
     let offset = 0;
     for (const seed of ARTICLE_SEEDS) {
+      const offsetForSeed = offset;
+      offset += 5;
+      const category = (categoryMap.get(seed.cat) ?? categoryMap.get('politics')) as Category;
+      const media = photoMedia.get(seed.photo) ?? null;
+      const credit = credits[seed.photo] ?? 'Wikimedia Commons';
       const existingSeed = await ds.getRepository(Article).findOne({ where: { tenantId: tenant.id, titleEn: seed.titleEn } });
       if (existingSeed) {
+        let changed = false;
         // Backfill mobile experience fields for databases seeded before they existed.
         if (!existingSeed.shortSummaryTe) {
           existingSeed.shortSummaryTe = seed.summaryTe.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
+          changed = true;
         }
-        if (!existingSeed.mobileImageId && existingSeed.imageId) existingSeed.mobileImageId = existingSeed.imageId;
-        await ds.getRepository(Article).save(existingSeed);
+        // Repair categories that fell back to politics before the category existed.
+        if (existingSeed.categoryId !== category.id) {
+          existingSeed.categoryId = category.id;
+          changed = true;
+        }
+        const currentImage = existingSeed.imageId
+          ? await ds.getRepository(Media).findOne({ where: { id: existingSeed.imageId, tenantId: tenant.id } })
+          : null;
+        const placeholderImage = !currentImage || currentImage.key.startsWith('demo/cover-');
+        if (placeholderImage && media) {
+          existingSeed.imageId = media.id;
+          existingSeed.mobileImageId = media.id;
+          existingSeed.imageCaption = media.caption;
+          existingSeed.imageCredit = credit;
+          changed = true;
+        } else if (!existingSeed.mobileImageId && existingSeed.imageId) {
+          existingSeed.mobileImageId = existingSeed.imageId;
+          changed = true;
+        }
+        if (changed) await ds.getRepository(Article).save(existingSeed);
         // Keep the demo breaking spot item live even when the article already exists.
         if (seed.breaking) {
           const spotRepo = ds.getRepository(SpotNews);
           const existingSpot = await spotRepo.findOne({ where: { tenantId: tenant.id, headlineTe: seed.titleTe } });
           if (existingSpot) {
+            let spotChanged = false;
             if (!existingSpot.expiresAt || existingSpot.expiresAt.getTime() <= Date.now() || existingSpot.status !== 'published') {
               existingSpot.status = 'published';
               existingSpot.expiresAt = new Date(Date.now() + 72 * 3600000);
               if (!existingSpot.publishedAt) existingSpot.publishedAt = existingSeed.publishedAt ?? new Date();
-              await spotRepo.save(existingSpot);
+              spotChanged = true;
             }
+            if (placeholderImage && media && existingSpot.imageId !== media.id) {
+              existingSpot.imageId = media.id;
+              spotChanged = true;
+            }
+            if (spotChanged) await spotRepo.save(existingSpot);
           } else {
-            const existingCategory = (categoryMap.get(seed.cat) ?? categoryMap.get('politics')) as Category;
             await spotRepo.save(spotRepo.create({
-              tenantId: tenant.id, headlineTe: seed.titleTe, summaryTe: seed.summaryTe, categoryId: existingCategory.id,
-              districtId: existingSeed.districtId, imageId: existingSeed.imageId,
-              videoUrl: null, audioId: null, credit: 'డెమో వార్త', isBreaking: true, status: 'published',
+              tenantId: tenant.id, headlineTe: seed.titleTe, summaryTe: seed.summaryTe, categoryId: category.id,
+              districtId: existingSeed.districtId, imageId: media?.id ?? existingSeed.imageId,
+              videoUrl: null, audioId: null, credit, isBreaking: true, status: 'published',
               publishedAt: existingSeed.publishedAt ?? new Date(), createdBy: admin.id, approvedBy: admin.id, approvedAt: new Date(),
               expiresAt: new Date(Date.now() + 72 * 3600000),
             }));
@@ -398,18 +641,16 @@ async function main(): Promise<void> {
         }
         continue;
       }
-      const category = (categoryMap.get(seed.cat) ?? categoryMap.get('politics')) as Category;
-      const coverCategory = mediaByCategory.has(seed.cat) ? seed.cat : 'politics';
-      const media = mediaByCategory.get(coverCategory);
-      const publishedAt = new Date(now.getTime() - offset * 3600000 - 20 * 60000);
-      offset += 5;
-      const slug = seed.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) + '-' + (1000 + offset);
+      const publishedAt = seed.hoursAgo != null
+        ? new Date(now.getTime() - seed.hoursAgo * 3600000)
+        : new Date(now.getTime() - offsetForSeed * 3600000 - 20 * 60000);
+      const slug = seed.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) + '-' + (1000 + offsetForSeed);
       const article = await ds.getRepository(Article).save(ds.getRepository(Article).create({
         tenantId: tenant.id, titleTe: seed.titleTe, titleEn: seed.titleEn, slug,
         summaryTe: seed.summaryTe, summaryEn: seed.summaryEn, bodyTe: seed.bodyTe, bodyEn: seed.bodyEn,
         shortSummaryTe: seed.summaryTe.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150),
         categoryId: category.id, districtId: seed.district ? districtMap.get(seed.district)?.id ?? null : null,
-        authorId: admin.id, imageId: media?.id ?? null, mobileImageId: media?.id ?? null, imageCaption: 'డెమో చిత్రం', imageCredit: 'డెమో వార్త',
+        authorId: admin.id, imageId: media?.id ?? null, mobileImageId: media?.id ?? null, imageCaption: media?.caption ?? null, imageCredit: credit,
         status: 'published', isBreaking: seed.breaking, sendPush: false, publishedAt, scheduledAt: null,
         seoTitle: seed.titleTe, seoDescription: seed.summaryTe.replace(/<[^>]+>/g, '').slice(0, 160),
         canonicalUrl: null, allowComments: true, isPremium: false, views: seed.views, readingMinutes: 3,
@@ -427,11 +668,42 @@ async function main(): Promise<void> {
         await ds.getRepository(SpotNews).save(ds.getRepository(SpotNews).create({
           tenantId: tenant.id, headlineTe: seed.titleTe, summaryTe: seed.summaryTe, categoryId: category.id,
           districtId: seed.district ? districtMap.get(seed.district)?.id ?? null : null, imageId: media?.id ?? null,
-          videoUrl: null, audioId: null, credit: 'డెమో వార్త', isBreaking: true, status: 'published',
+          videoUrl: null, audioId: null, credit, isBreaking: true, status: 'published',
           publishedAt, createdBy: admin.id, approvedBy: admin.id, approvedAt: publishedAt,
           expiresAt: new Date(publishedAt.getTime() + 72 * 3600000),
         }));
       }
+    }
+    // Replace legacy gradient covers on older demo articles with real photos.
+    const categorySlugById = new Map([...categoryMap.entries()].map(([slug, cat]) => [cat.id, slug]));
+    const legacyPhotoFor = (mediaKey: string, categoryId: string): Media | null => {
+      const match = mediaKey.match(/^demo\/cover-([a-z0-9-]+?)-(?:320|640|1024|1600)\.webp$/i);
+      const coverSlug = match?.[1] ?? '';
+      const fallback = CATEGORY_FALLBACK_PHOTO[categorySlugById.get(categoryId) ?? ''] ?? 'politics-budget';
+      return photoMedia.get(LEGACY_COVER_PHOTO[coverSlug] ?? fallback) ?? null;
+    };
+    const allArticles = await ds.getRepository(Article).find({ where: { tenantId: tenant.id } });
+    for (const legacy of allArticles) {
+      if (!legacy.imageId) continue;
+      const oldMedia = await ds.getRepository(Media).findOne({ where: { id: legacy.imageId, tenantId: tenant.id } });
+      if (!oldMedia || !oldMedia.key.startsWith('demo/cover-')) continue;
+      const mapped = legacyPhotoFor(oldMedia.key, legacy.categoryId);
+      if (!mapped) continue;
+      legacy.imageId = mapped.id;
+      legacy.mobileImageId = mapped.id;
+      legacy.imageCaption = mapped.caption;
+      legacy.imageCredit = mapped.credit ?? 'Wikimedia Commons';
+      await ds.getRepository(Article).save(legacy);
+    }
+    const legacySpots = await ds.getRepository(SpotNews).find({ where: { tenantId: tenant.id } });
+    for (const spot of legacySpots) {
+      if (!spot.imageId) continue;
+      const oldMedia = await ds.getRepository(Media).findOne({ where: { id: spot.imageId, tenantId: tenant.id } });
+      if (!oldMedia || !oldMedia.key.startsWith('demo/cover-')) continue;
+      const mapped = legacyPhotoFor(oldMedia.key, spot.categoryId);
+      if (!mapped) continue;
+      spot.imageId = mapped.id;
+      await ds.getRepository(SpotNews).save(spot);
     }
     const firstArticle = await ds.getRepository(Article).findOne({ where: { tenantId: tenant.id, status: 'published' }, order: { publishedAt: 'DESC' } });
     if (firstArticle && !(await ds.getRepository(Comment).findOne({ where: { tenantId: tenant.id, articleId: firstArticle.id } }))) {

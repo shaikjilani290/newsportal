@@ -2,10 +2,10 @@
 import { usePathname, useRouter } from 'next/navigation';
 import type { District } from '@/lib/types';
 
-export function LocationSelect({ districts }: { districts: District[] }) {
+export function LocationSelect({ districts, defaultValue = '' }: { districts: District[]; defaultValue?: string }) {
   const router = useRouter();
   const pathname = usePathname() ?? '';
-  const current = pathname.startsWith('/district/') ? pathname.split('/')[2] ?? '' : '';
+  const current = pathname.startsWith('/district/') ? pathname.split('/')[2] ?? '' : defaultValue;
   return (
     <select
       aria-label="Location"

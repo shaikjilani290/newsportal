@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const branding = config.tenant.branding;
   const settings = config.tenant.settings;
   const name = settings.siteNameTe ?? config.tenant.name;
-  const theme = branding.primaryColor || settings.primaryColor || '#b91c1c';
+  const theme = branding.primaryColor || settings.primaryColor || '#ff4b39';
   return {
     applicationName: name,
     manifest: '/manifest.webmanifest',
@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export async function generateViewport(): Promise<Viewport> {
   const config = await getConfig();
-  const theme = config?.tenant.branding.primaryColor || config?.tenant.settings.primaryColor || '#b91c1c';
+  const theme = config?.tenant.branding.primaryColor || config?.tenant.settings.primaryColor || '#ff4b39';
   return {
     width: 'device-width', initialScale: 1, maximumScale: 5, viewportFit: 'cover', themeColor: theme,
   };
@@ -42,11 +42,11 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const config = await getConfig();
   if (!config) return <>{children}</>;
-  const primary = config.tenant.branding.primaryColor || config.tenant.settings.primaryColor || '#b91c1c';
+  const primary = config.tenant.branding.primaryColor || config.tenant.settings.primaryColor || '#ff4b39';
   const accent = config.tenant.branding.accentColor || config.tenant.settings.accentColor || '#f59e0b';
   const style = {
     '--brand': primary,
-    '--brand-dark': config.tenant.branding.primaryColor || '#7f1d1d',
+    '--brand-dark': config.tenant.branding.primaryColor || '#e03a2a',
     '--accent': accent,
   } as CSSProperties;
   return (

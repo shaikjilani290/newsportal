@@ -65,8 +65,12 @@ body {
   --ed-display: var(--font-display, 'Playfair Display'), 'Playfair Display', 'Noto Serif Telugu', Georgia, serif;
   --ed-serif-en: var(--font-serif-en, 'Libre Baskerville'), 'Libre Baskerville', Georgia, serif;
 }
+@media (min-width: 768px) {
+  .ed-head .logo-title { font-size: 44px; line-height: 1; }
+  .ed-head .logo-tagline { display: none; }
+}
 .ed-head { background: var(--paper); border-bottom: 1px solid var(--editorial-rule); }
-.ed-masthead-date { font-family: var(--font-serif-en); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+.ed-masthead-date { font-family: var(--font-serif-en); font-size: 13px; letter-spacing: .01em; color: var(--ink); }
 .ed-nav { background: var(--paper); }
 .ed-nav-link {
   font-family: var(--font-sans); font-size: 13px; font-weight: 700; letter-spacing: .02em;
@@ -80,13 +84,13 @@ body {
 }
 .ed-icon-btn:hover { color: var(--brand); }
 .ed-lang-btn {
-  font-family: var(--font-serif-en); font-size: 12px; font-weight: 700; letter-spacing: .04em;
-  color: var(--ink); padding: 6px 10px; border: 1px solid transparent; border-radius: 2px;
+  font-family: var(--font-serif-en); font-size: 12px; font-weight: 700; letter-spacing: .02em;
+  color: var(--ink); padding: 5px 2px; border: 0; border-radius: 2px;
 }
-.ed-lang-btn.is-active { color: var(--brand); border-color: var(--brand); }
+.ed-lang-btn.is-active { color: var(--brand); }
 .ed-lang-btn:hover { color: var(--brand); }
 
-.ed-breaking { background: #fbe8e2; border-bottom: 1px solid #f3cfc4; }
+.ed-breaking { margin-top: 16px; background: #fbe8e2; border-bottom: 1px solid #f3cfc4; }
 .ed-breaking-dot {
   width: 8px; height: 8px; border-radius: 999px; background: #e11d2e; flex: 0 0 auto;
   animation: ed-pulse 1.8s ease-out infinite;
@@ -104,15 +108,12 @@ body {
    Hero aspect-ratio gives the row a natural height; when the supporting
    columns carry more content they stretch the row and the hero fills it
    (height:100%), so there is never empty space under the featured story. */
-.ed-grid { display: grid; gap: 18px; align-items: stretch; }
+.ed-grid { display: grid; gap: 18px; align-items: start; }
 @media (min-width: 768px) { .ed-grid { grid-template-columns: minmax(0, 54fr) minmax(0, 25fr) minmax(0, 19fr); } }
 
-.ed-hero-link { display: block; height: 100%; }
-/* width:100% + height:100% must win over aspect-ratio, otherwise Chrome
-   derives the width from the row height and the hero overlaps column 2.
-   Row height comes from the supporting/brief content; the hero fills it,
-   with a floor so it never collapses on sparse content. */
-.ed-hero-media { position: relative; width: 100%; height: 100%; min-height: clamp(360px, 40vw, 560px); overflow: hidden; background: #ddd2c4; }
+.ed-hero-link { display: block; }
+/* Featured hero keeps the approved ~1.65:1 landscape ratio. */
+.ed-hero-media { position: relative; width: 100%; aspect-ratio: 1.65 / 1; min-height: 0; overflow: hidden; background: #ddd2c4; }
 .ed-hero-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ed-hero-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 7, 6, 0.88) 0%, rgba(8, 7, 6, 0.62) 26%, rgba(8, 7, 6, 0.22) 55%, rgba(8, 7, 6, 0) 80%); pointer-events: none; }
 .ed-hero-rule { display: block; width: 48px; height: 4px; background: var(--brand); }
@@ -121,23 +122,23 @@ body {
 
 /* Supporting column: exactly two stories, panoramic 2.8:1 images,
    horizontal separator between them. */
-.ed-supporting { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.ed-supporting { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 .ed-supporting-story { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.ed-supporting-story + .ed-supporting-story { border-top: 1px solid var(--line); padding-top: 12px; }
+.ed-supporting-story + .ed-supporting-story { border-top: 1px solid var(--line); padding-top: 10px; }
 .ed-story-link { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ed-story-media { width: 100%; aspect-ratio: 2.8 / 1; overflow: hidden; background: #ddd2c4; flex: 0 1 auto; min-height: 54px; }
+.ed-story-media { width: 100%; aspect-ratio: 2.95 / 1; overflow: hidden; background: #ddd2c4; flex: 0 1 auto; min-height: 54px; }
 .ed-story-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
 .ed-story-link:hover .ed-story-media img { transform: scale(1.03); }
-.ed-story-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.32; letter-spacing: -.005em; }
-.ed-story-desc { line-height: 1.6; color: #4c453c; }
-.ed-story-time { line-height: 1.3; color: #8a8175; font-weight: 600; }
+.ed-story-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.15; letter-spacing: -.005em; }
+.ed-story-desc { line-height: 1.38; color: #4c453c; }
+.ed-story-time { line-height: 1.25; color: #8a8175; font-weight: 600; }
 .ed-sep { border-top: 1px solid var(--line); }
 
 /* The Brief: vertical divider on the left, separators between stories. */
-.ed-brief { min-width: 0; border-left: 1px solid #b8b3aa; padding-left: 14px; }
-.ed-brief-item + .ed-brief-item { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
-.ed-brief-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.3; letter-spacing: -.005em; }
-.ed-brief-desc { line-height: 1.6; color: #4c453c; }
+.ed-brief { min-width: 0; border-left: 1px solid var(--ink); padding-left: 14px; }
+.ed-brief-item + .ed-brief-item { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.ed-brief-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.2; letter-spacing: -.005em; }
+.ed-brief-desc { line-height: 1.45; color: #4c453c; }
 
 .ed-section-title { font-family: var(--ed-display); font-style: italic; font-weight: 700; color: var(--ink); line-height: 1.1; }
 .ed-section-underline { width: 56px; height: 3px; background: var(--brand); }
@@ -157,10 +158,10 @@ body {
 .ed-loc-select:hover, .ed-loc-select:focus { color: var(--brand); border-color: var(--brand); outline: none; }
 .ed-pulse-btn {
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-  background: var(--brand); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .02em;
-  padding: 10px 18px; border-radius: 2px; transition: background-color .18s ease;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .02em;
+  padding: 11px 18px; border-radius: 2px; transition: background-color .18s ease;
 }
-.ed-pulse-btn:hover { background: var(--brand-dark); }
+.ed-pulse-btn:hover { background: var(--brand); }
 
 /* ------------------------------------------------------------------ */
 /* Below-the-fold editorial sections (desktop)                          */
@@ -171,7 +172,7 @@ body {
 .es-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
 .es-head-main { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 .es-head-titlerow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
-.es-head-title { font-family: var(--ed-display); font-style: italic; font-weight: 700; color: var(--ink); line-height: 1.08; letter-spacing: -.005em; font-size: clamp(26px, 2vw, 34px); }
+.es-head-title { font-family: var(--ed-display); font-style: italic; font-weight: 700; color: var(--ink); line-height: 1.08; letter-spacing: -.005em; font-size: clamp(32px, 2.6vw, 42px); }
 .es-dash { display: block; width: 44px; height: 4px; background: var(--brand); }
 .es-more { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; font-weight: 700; color: #6b6459; padding-bottom: 4px; transition: color .15s ease; }
 .es-more:hover { color: var(--brand); }
@@ -181,17 +182,20 @@ body {
    tracks, so fewer stories still fill the row evenly). */
 .es-loc { display: inline-flex; align-items: center; gap: 6px; color: #6b6459; }
 .es-loc .ed-loc-select {
-  font-family: var(--ed-display); font-style: italic; font-weight: 600; font-size: 15px;
+  font-family: var(--ed-display); font-style: italic; font-weight: 600; font-size: 16px;
   color: #6b6459; background: transparent; border: 0; border-bottom: 1px solid transparent;
-  padding: 0 2px 2px; cursor: pointer; max-width: 240px;
+  padding: 0 20px 2px 2px; cursor: pointer; max-width: 240px;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23FF4B39' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 2px center; background-size: 14px 14px;
 }
-.es-loc .ed-loc-select:hover, .es-loc .ed-loc-select:focus { color: var(--brand); border-bottom-color: var(--brand); outline: none; }
-.es-around-grid { display: grid; gap: 26px; margin-top: 22px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-.es-around-media { aspect-ratio: 16 / 9; overflow: hidden; background: #ddd2c4; }
+.es-loc .ed-loc-select:hover, .es-loc .ed-loc-select:focus { color: var(--brand); border-bottom-color: transparent; outline: none; }
+.es-around-grid { display: grid; gap: 18px; margin-top: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.es-around-media { aspect-ratio: 2.75 / 1; overflow: hidden; background: #ddd2c4; }
 .es-around-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
 .es-around-link:hover .es-around-media img { transform: scale(1.03); }
-.es-around-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.3; letter-spacing: -.005em; font-size: clamp(18px, 1.3vw, 23px); }
-.es-around-desc { font-size: clamp(13px, .85vw, 15px); line-height: 1.6; color: #4c453c; }
+.es-around-title { font-family: var(--ed-display); font-weight: 700; color: var(--ink); line-height: 1.22; letter-spacing: -.005em; font-size: clamp(20px, 1.55vw, 26px); }
+.es-around-desc { font-size: clamp(13px, .92vw, 15px); line-height: 1.5; color: #4c453c; }
 
 /* Category column blocks (Politics): two image-led stories plus one
    column of compact horizontal thumbnail stories. */

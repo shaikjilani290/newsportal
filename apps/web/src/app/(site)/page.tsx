@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getConfig, serverApi, tenantContext } from '@/lib/server-api';
 import type { HomePayload, ArticleSummary, Paginated } from '@/lib/types';
-import { BreakingTicker } from '@/components/breaking-ticker';
+import { BreakingBar } from '@/components/breaking-bar';
 import { PlatformLanding } from '@/components/platform-landing';
 import { MobileHome } from '@/components/mobile/mobile-home';
 import { LocationSelect } from '@/components/location-select';
@@ -78,8 +78,9 @@ export default async function HomePage() {
   };
 
   const lead = pick(1)[0] ?? null;
-  const districtStories = pick(3, (article) => Boolean(article.district));
-  const around = districtStories.length < 3 ? [...districtStories, ...pick(3 - districtStories.length)] : districtStories;
+  const around = pick(3, (article) => article.district?.slug === 'hyderabad');
+  if (around.length < 3) around.push(...pick(3 - around.length, (article) => Boolean(article.district)));
+  if (around.length < 3) around.push(...pick(3 - around.length));
   const side = pick(2);
   const brief = pick(3);
 
@@ -108,7 +109,7 @@ export default async function HomePage() {
     <div>
       <div className="md:hidden"><MobileHome categoryMap={categoryMap} /></div>
       <div className="hidden md:block">
-        <BreakingTicker items={home.breaking} />
+        <BreakingBar items={home.breaking} />
 
         <div className="editorial-shell pb-4 pt-6 md:pt-7">
           <div className="ed-grid">
@@ -137,9 +138,15 @@ export default async function HomePage() {
                     <div className="ed-story-media">
                       <StoryImage article={article} className="h-full w-full object-cover" />
                     </div>
-                    <h2 className="ed-story-title mt-2.5 line-clamp-2 text-[clamp(22px,1.35vw,30px)]"><LangText te={article.titleTe} en={article.titleEn} /></h2>
-                    {article.summaryTe || article.summaryEn ? <p className="ed-story-desc mt-1.5 line-clamp-2 text-[clamp(14px,0.9vw,17px)]"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
-                    <p className="ed-story-time mt-1.5 text-[clamp(12px,0.75vw,14px)]"><TimeAgo value={article.publishedAt} /></p>
+                    <h2 className="ed-story-title mt-2 line-clamp-2 text-[clamp(19px,1.3vw,25px)]"><LangText te={article.titleTe} en={article.titleEn} /></h2>
+                    {article.summaryTe || article.summaryEn ? (
+                      <p className="ed-story-desc mt-1 line-clamp-2 text-[clamp(13px,0.85vw,15px)]">
+                        <LangText te={article.summaryTe ?? ''} en={article.summaryEn} />
+                        <span className="ed-story-time"> · <TimeAgo value={article.publishedAt} /></span>
+                      </p>
+                    ) : (
+                      <p className="ed-story-time mt-1 text-[clamp(11px,0.75vw,13px)]"><TimeAgo value={article.publishedAt} /></p>
+                    )}
                   </Link>
                 </article>
               ))}
@@ -147,14 +154,15 @@ export default async function HomePage() {
 
             {/* Right: The Brief */}
             <aside className="ed-brief">
-              <h2 className="ed-section-title text-[clamp(30px,2.1vw,44px)]">The Brief</h2>
+              <h2 className="ed-section-title text-[clamp(32px,2.4vw,44px)]">The Brief</h2>
+              <div className="ed-section-underline mt-2.5" />
               <div className="mt-4">
                 {brief.map((article) => (
                   <article key={article.id} className="ed-brief-item">
                     <Link href={articleHref(article)} className="group block">
-                      <h3 className="ed-brief-title line-clamp-2 text-[clamp(20px,1.2vw,26px)]"><LangText te={article.titleTe} en={article.titleEn} /></h3>
-                      {article.summaryTe || article.summaryEn ? <p className="ed-brief-desc mt-1.5 line-clamp-2 text-[clamp(14px,0.9vw,17px)]"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
-                      <p className="ed-story-time mt-1.5 text-[clamp(12px,0.75vw,14px)]"><TimeAgo value={article.publishedAt} /></p>
+                      <h3 className="ed-brief-title line-clamp-2 text-[clamp(19px,1.25vw,24px)]"><LangText te={article.titleTe} en={article.titleEn} /></h3>
+                      {article.summaryTe || article.summaryEn ? <p className="ed-brief-desc mt-1 line-clamp-2 text-[clamp(12.5px,0.82vw,14px)]"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
+                      <p className="ed-story-time mt-1 text-[clamp(11px,0.7vw,12px)]"><TimeAgo value={article.publishedAt} /></p>
                     </Link>
                   </article>
                 ))}
@@ -163,9 +171,9 @@ export default async function HomePage() {
           </div>
 
           {/* Around You — three equal landscape stories with location detail */}
-          <section className="mt-6 border-t border-[#ddd5c6] pt-4">
+          <section className="mt-6 border-t-[3px] border-ink pt-4">
             <EditorialSectionHeader
-              title="Around You"
+              title="Around you"
               dash={false}
               right={
                 <Link href="/spot-news" className="ed-pulse-btn">
@@ -174,7 +182,7 @@ export default async function HomePage() {
               }
             >
               <AroundLocation>
-                <LocationSelect districts={config.districts} />
+                <LocationSelect districts={config.districts} defaultValue="hyderabad" />
               </AroundLocation>
             </EditorialSectionHeader>
             <div className="es-around-grid">
@@ -184,10 +192,9 @@ export default async function HomePage() {
                     <div className="es-around-media">
                       <StoryImage article={article} className="h-full w-full object-cover" />
                     </div>
-                    <h3 className="es-around-title mt-3 line-clamp-3"><LangText te={article.titleTe} en={article.titleEn} /></h3>
-                    {article.summaryTe || article.summaryEn ? <p className="es-around-desc mt-2 line-clamp-2"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
-                    <p className="es-time mt-2">
-                      {article.district?.name ? `${article.district.name} · ` : ''}
+                    <h3 className="es-around-title mt-3 line-clamp-2"><LangText te={article.titleTe} en={article.titleEn} /></h3>
+                    {article.summaryTe || article.summaryEn ? <p className="es-around-desc mt-1.5 line-clamp-2"><LangText te={article.summaryTe ?? ''} en={article.summaryEn} /></p> : null}
+                    <p className="es-time mt-1.5">
                       <TimeAgo value={article.publishedAt} />
                     </p>
                   </Link>
